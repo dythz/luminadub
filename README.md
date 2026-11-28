@@ -75,3 +75,16 @@ Nove testes locais passaram: destinos em outros discos e com espaços, rejeiçã
 **Ainda pendente:** build do Electron, teste visual no aplicativo, instalação limpa dos vários GB do ambiente, teste de dublagem e publicação. Passar nos testes locais não substitui essas verificações.
 
 Veja o andamento em [TASKS.md](TASKS.md).
+
+## Biblioteca de cursos
+
+Importe a pasta inteira do curso para preservar módulos e subpastas. No player, o currículo aparece à esquerda. Ao terminar uma aula ela fica concluída; também é possível marcar ou desmarcar manualmente. O percentual do curso e a posição de reprodução ficam em `data/playback.json` dentro do ambiente escolhido, sem depender da porta local usada pelo aplicativo.
+
+## Site e beta Windows
+
+- Site: https://dythz.github.io/luminadub/
+- Beta: https://github.com/dythz/luminadub/releases/tag/v0.1.0-beta.1
+- Use o Setup para aberturas recorrentes; o Portable precisa extrair o aplicativo ao abrir.
+- O workflow Windows verifica testes, interface fonte e interface empacotada antes de publicar os executáveis e SHA-256.
+
+Os resultados e limites dos testes reais estão em [TEST_RESULTS.md](TEST_RESULTS.md). A tradução técnica e a semelhança da voz continuam sujeitas a revisão.

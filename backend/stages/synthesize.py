@@ -24,7 +24,7 @@ def synthesize(project_dir: Path, config: Config, progress=None) -> StageResult:
         else:
             return _synthesize_edge(config, cues, segments_dir, progress)
     except Exception as e:
-        logger.error(f"[SYNTHESIZE] Error: {e}")
+        logger.exception(f"[SYNTHESIZE] Error: {e}")
         return StageResult(success=False, error=str(e))
 
 

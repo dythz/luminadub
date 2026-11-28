@@ -171,6 +171,7 @@ kbd{font-family:'Geist',system-ui,sans-serif;font-size:10px;padding:1px 5px;bord
 /* Player cinema */
 .theater{position:fixed;inset:0;z-index:85;display:grid;place-items:center;padding:16px}
 .theater.hidden{display:none}
+[hidden]{display:none!important}
 .theater-backdrop{position:absolute;inset:0;background:rgba(3,4,6,.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);opacity:0;transition:opacity 260ms var(--ease-out)}
 .theater-panel{position:relative;width:min(1120px,100%);max-height:100%;overflow-y:auto;opacity:0;transform:scale(.96);transition:opacity 280ms var(--ease-out),transform 280ms var(--ease-out)}
 .theater.open .theater-backdrop{opacity:1}
@@ -441,6 +442,7 @@ body.ready .rise{opacity:1;transform:none;filter:none;
   #sidebar{transition:none}
 }
 </style>
+<link rel="stylesheet" href="/static/courses.css">
 </head>
 <body class="bg-background text-on-surface h-screen overflow-hidden flex flex-col">
 <div id="introSplash" role="status" aria-live="polite" aria-label="Carregando LuminaDub">
@@ -645,12 +647,14 @@ Iniciar dublagem
 <!-- Player em modo cinema -->
 <div id="playerSection" class="theater hidden" role="dialog" aria-modal="true" aria-labelledby="plTitle">
 <div class="theater-backdrop" onclick="closePlayer()"></div>
+<aside id="courseCurriculum" class="course-curriculum" aria-label="Conteúdo do curso"></aside>
 <div class="theater-panel">
 <div class="flex items-center gap-3 mb-3 px-1">
 <div class="min-w-0 flex-1">
 <p id="plModule" class="text-[11px] font-label uppercase tracking-wider text-on-surface-variant truncate"></p>
 <h2 id="plTitle" class="text-base sm:text-xl font-medium tracking-tight truncate">Aula</h2>
 </div>
+<button type="button" id="completeLesson" aria-pressed="false">Marcar como concluída</button>
 <span class="hidden sm:inline text-xs text-on-surface-variant">Legendas</span>
 <div id="subtitleToggle" class="toggle-track active" role="switch" tabindex="0" aria-checked="true" aria-label="Legendas" onclick="toggleSubtitles()" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();toggleSubtitles()}"><div class="toggle-knob"></div></div>
 <button type="button" class="glaze size-10 rounded-full grid place-items-center ml-1" onclick="closePlayer()" aria-label="Fechar (Esc)"><span class="material-symbols-outlined" style="font-size:20px">close</span></button>
@@ -1783,6 +1787,7 @@ function listenSSE(sid){
         document.getElementById('progressPct').textContent='100%';
         document.getElementById('progressBar').style.width='100%';
         document.getElementById('elapsedTime').textContent='Total: '+fmt(d.total_time);
+        document.getElementById('etaTime').textContent='Concluído';
         es.close();
         sessionFinished(sid,d.project_id||(activeSessions[sid]||{}).projectId,true);
         renderQueue();
@@ -1821,10 +1826,10 @@ function setupVideoPlayer(v){
         var pct=v.duration?(v.currentTime/v.duration*100):0;
         document.getElementById('seekFill').style.width=pct+'%';
         document.getElementById('timeDisplay').textContent=fmtTime(v.currentTime)+' / '+fmtTime(v.duration||0);
-        if(currentPid&&Date.now()-lastSave>3000){lastSave=Date.now();try{localStorage.setItem(posKey(),v.currentTime>v.duration-5?0:v.currentTime)}catch(e){}}
+        if(currentPid&&Date.now()-lastSave>3000){lastSave=Date.now();persistPlayback(currentPid,{position:v.currentTime,duration:v.duration||0})}
     });
     v.addEventListener('loadedmetadata',function(){
-        var t=0;try{t=parseFloat(localStorage.getItem(posKey())||0)}catch(e){}
+        var t=lessonComplete(currentPid)?0:savedPos(currentPid);
         if(t>5&&t<v.duration-5){v.currentTime=t;toast('Continuando de '+fmtTime(t),'info')}
         v.playbackRate=parseFloat(loadPrefs().speed||1);updateSpeedBtn();
     });
@@ -2087,6 +2092,7 @@ setInterval(renderQueue,3000);
 setInterval(renderDownloads,5000);
 renderQueue();renderDownloads();
 </script>
+<script src="/static/courses.js"></script>
 <div id="toasts"></div>
 </body>
 </html>

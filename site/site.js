@@ -30,7 +30,7 @@ async function updateRelease() {
   const label = document.getElementById('release-label');
   const status = document.getElementById('release-status');
   try {
-    const response = await fetch('https://api.github.com/repos/dythz/luminadub/releases/latest', {signal:AbortSignal.timeout(7000)});
+    const response = await fetch('https://api.github.com/repos/dythz/luminadub/releases/tags/v0.1.0-beta.1', {signal:AbortSignal.timeout(7000)});
     if (response.status === 404) {
       label.textContent = 'Acompanhar o lançamento';
       document.getElementById('release-link').href = 'https://github.com/dythz/luminadub';
@@ -49,3 +49,18 @@ async function updateRelease() {
   } catch { /* The GitHub link remains useful when the API is offline or rate limited. */ }
 }
 updateRelease();
+
+const sampleState = [true, false];
+let sampleIndex = 0;
+function updateSampleCourse() {
+  document.querySelectorAll('[data-lesson]').forEach((button,index) => {
+    button.setAttribute('aria-current', String(index === sampleIndex));
+    button.children[0].textContent = sampleState[index] ? '✓' : '○';
+    button.querySelector('small').textContent = sampleState[index] ? 'Concluída' : 'Não iniciada';
+  });
+  document.getElementById('sample-title').textContent = ['Introdução ao curso','Primeiros passos'][sampleIndex];
+  document.querySelector('.demo-progress').textContent = `${sampleState.filter(Boolean).length * 50}% concluído · ${sampleState.filter(Boolean).length} de 2 aulas`;
+  document.getElementById('sample-complete').textContent = sampleState[sampleIndex] ? 'Marcar como não concluída' : 'Concluir aula de exemplo';
+}
+document.querySelectorAll('[data-lesson]').forEach(button => button.addEventListener('click', () => { sampleIndex = Number(button.dataset.lesson); updateSampleCourse(); }));
+document.getElementById('sample-complete').addEventListener('click', () => { sampleState[sampleIndex] = !sampleState[sampleIndex]; updateSampleCourse(); });

@@ -11,7 +11,7 @@ Atualizado em 28/11/2026. Esta lista registra o trabalho realizado; não represe
 - [x] Implementar os downloads, instalação por etapas e tentativa de retomada.
 - [x] Implementar a abertura do motor local e o encerramento dos processos próprios.
 - [x] Preparar os workflows de build Windows e GitHub Pages.
-- [x] Passar nos nove testes locais de ambiente e instalador.
+- [x] Passar nos dez testes locais de ambiente e instalador.
 - [x] Gerar os arquivos `.exe` com Electron (Setup e Portable confirmados em `dist/`).
 - [ ] Validar a interface no navegador e no aplicativo real.
 - [x] Abrir o aplicativo empacotado e verificar visualmente a tela do instalador.
@@ -25,10 +25,10 @@ Atualizado em 28/11/2026. Esta lista registra o trabalho realizado; não represe
 - [x] Gerar ícones da logo para executável, instalador e atalhos (nova compilação pendente).
 - [x] Corrigir o player invisível que interceptava os cliques na versão empacotada.
 - [x] Confirmar abertura do seletor, seleção do arquivo e envio real à fila.
-- [ ] Concluir a dublagem do trecho de 25 segundos (primeiro uso baixando Whisper).
+- [x] Concluir a dublagem do trecho de 25 segundos: 55s, sete etapas, player e legendas verificados (TEST_RESULTS.md).
 - [ ] Testar a instalação limpa e a retomada de um download real.
-- [ ] Testar uma dublagem completa pelo novo aplicativo.
-- [ ] Criar/publicar o repositório `dythz/luminadub`.
+- [x] Testar uma dublagem completa pelo novo aplicativo usando o trecho autorizado de 25 segundos.
+- [x] Criar/publicar o repositório `dythz/luminadub`.
 - [ ] Publicar uma release validada e ativar o GitHub Pages.
 - [ ] Conferir o download e entregar o link público funcionando.
 
@@ -39,3 +39,10 @@ Atualizado em 28/11/2026. Esta lista registra o trabalho realizado; não represe
 - O lançamento pelo desktop funcionou e a interface foi conferida. O teste de abertura via terminal restrito não representa a abertura normal no Windows.
 - O repositório `dythz/luminadub` já foi criado pelo usuário e está acessível. Publicação do código e build pelo GitHub Actions em andamento.
 - A conexão à prévia em `localhost` foi bloqueada; o link informado anteriormente não deve ser usado como entrega.
+
+- [x] Corrigir extração da referência de voz: remover NUMBA_DISABLE_JIT forçado e confirmar síntese real.
+- [ ] Melhorar tradução dos termos técnicos de composição e testar cursos longos.
+- [x] Implementar biblioteca de cursos com aulas à esquerda e progresso persistente (LIBRARY_PLAN.md).
+
+- [x] Testar fila real com duas aulas e subpasta; exportação de vídeos e legendas preservou os caminhos.
+- [x] Ativar GitHub Pages com origem GitHub Actions.

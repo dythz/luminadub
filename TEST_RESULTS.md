@@ -1,0 +1,36 @@
+# Teste real no Windows — 28/11/2026
+
+Aplicativo instalado pelo NSIS no disco G:, com ambiente Python, modelos e caches também no G:. Testado na RTX 3060 de 12 GB.
+
+## Resultado
+
+Trecho de 25 segundos do vídeo autorizado pelo usuário, sem modificar o original. Projeto de teste: `272b6ba08469`.
+
+- Upload pela interface e entrada na fila: passou.
+- Extração, separação de voz, transcrição e tradução: passaram; 78 palavras e 7 falas.
+- Clonagem e geração de voz Qwen: passou após remover a desativação forçada do JIT do Numba. A configuração anterior causava `'function' object has no attribute 'get_call_template'`.
+- Sincronização e montagem: passaram. Atraso médio de 0,09 s e máximo de 0,31 s; duas falas precisaram de ajuste além do intervalo original.
+- Tempo total indicado pelo aplicativo: 55 segundos, incluindo preparação da referência de voz.
+- Saída validada: MP4 H.264, 1280 × 720, 25 segundos, áudio AAC estéreo de 44,1 kHz, 720.975 bytes. Decodificação pelo FFmpeg sem erro, áudio presente.
+- Reprodução na biblioteca: vídeo e legendas em português exibidos no player; posição avançou durante a reprodução.
+- Testes automatizados: 10 Node e 3 Python, todos passaram.
+
+## Correções verificadas
+
+O player fechado interceptava cliques porque `.theater` sobrescrevia a classe `hidden`. Adicionada regra explícita `.theater.hidden`. O seletor, upload, início da fila e abertura do resultado foram exercitados na interface real.
+
+## Limites e pendências
+
+- Teste funcional de um trecho curto; cursos longos e filas de subpastas ainda precisam de teste.
+- A tradução Opus-MT contém construções literais e termos técnicos inadequados, como tradução de “Nuke” como palavra comum. Qualidade editorial e semelhança da voz não foram aprovadas por avaliação auditiva humana.
+- Biblioteca com currículo e conclusão implementada e exercitada no teste de curso abaixo.
+- A versão instalada recebeu os arquivos corrigidos para este teste. Os instaladores antigos em `dist` precisam ser reconstruídos para distribuir essas correções.
+- O teste de terminal restrito não substitui a abertura normal no desktop, que funcionou.
+
+## Teste de curso e progresso
+
+- Importada pela interface uma pasta de teste com duas aulas de 6 segundos, incluindo `02. Composição/01. Nós`.
+- Ambas concluíram as sete etapas e foram exportadas com vídeos e legendas nos caminhos relativos esperados.
+- O currículo à esquerda mostrou os dois módulos e a subpasta; ao terminar a primeira aula, marcou Concluída e 50% do curso.
+- A conclusão e a posição foram gravadas em `data/playback.json` no ambiente do G:.
+- A persistência, os valores inválidos e a independência entre aulas passaram em três novos testes Python. Total: 16 testes automatizados.

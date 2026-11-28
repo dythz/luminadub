@@ -7,14 +7,8 @@ import time
 
 os.environ["HF_HUB_DISABLE_SYMLINKS"] = "1"
 
-# numba JIT-compiles some of librosa's audio-feature code (a qwen-tts dependency)
-# into a native .dll loaded via numba's NRT runtime. On at least one Windows
-# machine an Application Control policy blocked that specific DLL mid-synthesis
-# ("_nrt_python ... politica de Controle de Aplicativo bloqueou este arquivo"),
-# killing the whole stage. Disabling JIT makes numba fall back to plain
-# interpreted Python — slower for the handful of calls that use it, invisible
-# next to GPU inference time, but it never touches that native code path at all.
-os.environ["NUMBA_DISABLE_JIT"] = "1"
+# Use Numba's normal runtime behavior. Forcing JIT off can break librosa's
+# cached dispatchers during speaker feature extraction in a fresh environment.
 
 if "/app" not in sys.path:
     sys.path.insert(0, "/app")

@@ -77,6 +77,27 @@ app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024 * 1024  # 10GB upload limit
 CONFIG = Config()
 CONFIG.ensure_dirs()
 
+from playback import PlaybackStore
+PLAYBACK = PlaybackStore(CONFIG.BASE_DIR / "data" / "playback.json")
+
+
+@app.route("/api/playback")
+def playback_state():
+    return jsonify({"lessons": PLAYBACK.all()})
+
+
+@app.route("/api/playback/<project_id>", methods=["PUT"])
+def save_playback(project_id):
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", project_id):
+        return jsonify({"error": "Invalid project"}), 400
+    if not (CONFIG.PROJECTS_DIR / project_id).is_dir():
+        return jsonify({"error": "Project not found"}), 404
+    try:
+        return jsonify(PLAYBACK.update(project_id, request.get_json(silent=True)))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
 # The persistent worker is started with mp "spawn", which re-imports this file
 # as __mp_main__ inside the child process — so every module-level call below
 # also runs again in each new worker (every MAX_JOBS_PER_WORKER jobs). Startup
