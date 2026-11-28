@@ -32,6 +32,14 @@ function layout(root) {
   };
 }
 
+function destinationRoot(selected, hasManifest = false, platform = process.platform) {
+  const paths = platform === 'win32' ? path.win32 : path.posix;
+  if (typeof selected !== 'string' || !paths.isAbsolute(selected)) throw new Error('Escolha uma pasta com caminho absoluto.');
+  const folder = paths.resolve(selected);
+  const destination = paths.basename(folder).toLowerCase() === 'luminadub' || hasManifest ? folder : paths.join(folder, 'LuminaDub');
+  return validateRoot(destination, platform);
+}
+
 function runtimeEnvironment(root, parent = process.env) {
   const locations = layout(root);
   const portableEnv = {...parent};
@@ -100,4 +108,4 @@ function inspectInstallation(root, expectedRequirements) {
   return {ready:missing.length === 0, missing, manifest};
 }
 
-module.exports = {validateRoot, layout, runtimeEnvironment, prepareDirectories, writeJsonAtomic, readJson, inspectInstallation};
+module.exports = {validateRoot, destinationRoot, layout, runtimeEnvironment, prepareDirectories, writeJsonAtomic, readJson, inspectInstallation};

@@ -18,8 +18,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm test
+      - run: python -m unittest discover -s tests -p test_gpu_status.py
       - run: npm run test:smoke
       - run: npm run build:windows
       - name: Verificar assinatura dos arquivos

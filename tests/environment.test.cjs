@@ -4,7 +4,14 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
-const {validateRoot,layout,runtimeEnvironment,writeJsonAtomic,readJson,inspectInstallation} = require('../app/environment.cjs');
+const {validateRoot,destinationRoot,layout,runtimeEnvironment,writeJsonAtomic,readJson,inspectInstallation} = require('../app/environment.cjs');
+
+test('selecting a whole drive creates a named environment without installing in the drive root', () => {
+  assert.equal(destinationRoot('G:\\',false,'win32'),'G:\\LuminaDub');
+  assert.equal(destinationRoot('D:\\Apps',false,'win32'),'D:\\Apps\\LuminaDub');
+  assert.equal(destinationRoot('D:\\Custom environment',true,'win32'),'D:\\Custom environment');
+  assert.throws(() => destinationRoot('\\\\server\\share',false,'win32'));
+});
 
 test('Windows environments accept other drives and paths with spaces', () => {
   assert.equal(validateRoot('G:\\Meus programas\\LuminaDub','win32'),'G:\\Meus programas\\LuminaDub');

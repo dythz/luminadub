@@ -790,9 +790,8 @@ def gpu_status():
             cmd,
             capture_output=True, text=True, errors="replace", timeout=5,
         ).stdout.strip().splitlines()[0]
-        name, used, total, temp, util = [p.strip() for p in out.split(",")]
-        return jsonify({"ok": True, "name": name.replace("NVIDIA GeForce ", ""), "used_mb": int(used),
-                        "total_mb": int(total), "temp_c": int(temp), "util": int(util)})
+        from gpu_status import parse_gpu_status
+        return jsonify(parse_gpu_status(out))
     except Exception:
         return jsonify({"ok": False})
 

@@ -7,7 +7,7 @@ const net = require('node:net');
 const {spawn} = require('node:child_process');
 const {pathToFileURL} = require('node:url');
 const {Installer, STEPS, requirementsHash} = require('./installer.cjs');
-const {layout, validateRoot, prepareDirectories, runtimeEnvironment, inspectInstallation, readJson, writeJsonAtomic} = require('./environment.cjs');
+const {layout, validateRoot, destinationRoot, prepareDirectories, runtimeEnvironment, inspectInstallation, readJson, writeJsonAtomic} = require('./environment.cjs');
 const {inspectSystem, run} = require('./system.cjs');
 
 let window;
@@ -48,6 +48,7 @@ function remember(root) {
   writeJsonAtomic(settingsPath, {root:activeRoot});
 }
 async function start() {
+  if (process.platform === 'win32') app.setAppUserModelId('app.luminadub.desktop');
   const portableDir = process.env.PORTABLE_EXECUTABLE_DIR;
   const nearbyRoot = portableDir && fs.existsSync(path.join(portableDir, 'install.json')) ? portableDir : null;
   activeRoot = nearbyRoot || readJson(settingsPath)?.root || path.join(app.getPath('home'), 'LuminaDub');
@@ -57,7 +58,7 @@ async function start() {
     fs.mkdirSync(sessionDir,{recursive:true});
     app.setPath('sessionData', sessionDir);
   }
-  window = new BrowserWindow({width:1000,height:720,minWidth:780,minHeight:600,backgroundColor:'#08090b',titleBarStyle:'hidden',titleBarOverlay:{color:'#08090b',symbolColor:'#c9d1d9',height:34},show:false,
+  window = new BrowserWindow({width:1000,height:720,minWidth:780,minHeight:600,icon:path.join(__dirname,'icon.png'),backgroundColor:'#08090b',titleBarStyle:'hidden',titleBarOverlay:{color:'#08090b',symbolColor:'#c9d1d9',height:34},show:false,
     webPreferences:{preload:path.join(__dirname, 'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
   window.removeMenu();
   window.once('ready-to-show', () => window.show());
@@ -100,9 +101,9 @@ function registerIpc() {
     if (installer.running) throw new Error('Aguarde a instalação terminar.');
     const choice = await dialog.showOpenDialog(window, {title:'Escolha onde ficará o ambiente LuminaDub',defaultPath:activeRoot,properties:['openDirectory','createDirectory']});
     if (choice.canceled) return null;
-    const selected = validateRoot(choice.filePaths[0]);
+    const selected = choice.filePaths[0];
     const isEnvironment = fs.existsSync(path.join(selected, 'install.json'));
-    const root = path.basename(selected).toLowerCase() === 'luminadub' || isEnvironment ? selected : path.join(selected, 'LuminaDub');
+    const root = destinationRoot(selected, isEnvironment);
     remember(root);
     return {root,system:await inspectSystem(root),ready:inspectInstallation(root, requirementsHash(backend)).ready};
   });

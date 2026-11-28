@@ -23,8 +23,8 @@
     "directories": {"output": "dist"},
     "files": ["app/**/*", "site/assets/mark.svg", "package.json"],
     "extraResources": [{"from": "build/backend", "to": "backend", "filter": ["**/*", "!**/__pycache__/**", "!**/*.pyc", "!data/**", "!static/test.html"]}],
-    "win": {"target": ["nsis", "portable"], "signAndEditExecutable": false},
-    "nsis": {"oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "artifactName": "LuminaDub-Setup.exe"},
+    "win": {"target": ["nsis", "portable"], "icon": "app/icon.ico", "signAndEditExecutable": true, "signExecutable": false},
+    "nsis": {"oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "installerIcon": "app/icon.ico", "uninstallerIcon": "app/icon.ico", "installerHeaderIcon": "app/icon.ico", "artifactName": "LuminaDub-Setup.exe"},
     "portable": {"artifactName": "LuminaDub-Portable.exe"}
   }
 }
