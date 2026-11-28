@@ -2,6 +2,7 @@
 const {app, BrowserWindow, ipcMain, dialog, shell, safeStorage} = require('electron');
 const {validateRemote, probeRemote, remoteHeaders} = require('./remote.cjs');
 const {UpdateService} = require('./updates.cjs');
+const {showUpdateDialog} = require('./update-dialog.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
@@ -112,10 +113,10 @@ async function queueIsIdle() {
 }
 async function installPreparedUpdate() {
   if(!await queueIsIdle()){
-    await dialog.showMessageBox(window,{type:'info',title:'Atualização pronta',message:'Conclua ou cancele a fila local antes de instalar.',detail:'O instalador já foi baixado. Clique em Atualizações quando a fila estiver parada.'});
+    await showUpdateDialog(window,{type:'info',title:'Atualização pronta',message:'Conclua ou cancele a fila local antes de instalar.',detail:'O instalador já foi baixado. Clique em Atualizações quando a fila estiver parada.'});
     return;
   }
-  const choice=await dialog.showMessageBox(window,{type:'question',title:'Instalar atualização',message:'A atualização está pronta para instalar.',detail:'O LuminaDub será fechado e o instalador será aberto. O ambiente, modelos e vídeos serão preservados. Um Pod conectado continuará ligado no RunPod.',buttons:['Instalar agora','Depois'],defaultId:0,cancelId:1});
+  const choice=await showUpdateDialog(window,{type:'question',title:'Instalar atualização',message:'A atualização está pronta para instalar.',detail:'O LuminaDub será fechado e o instalador será aberto. O ambiente, modelos e vídeos serão preservados. Um Pod conectado continuará ligado no RunPod.',buttons:['Instalar agora','Depois'],defaultId:0,cancelId:1});
   if(choice.response!==0)return;
   const filename=await updateService.verifiedInstaller();
   // Recheck after the dialog: a renderer may have started a job meanwhile.
@@ -132,18 +133,18 @@ async function checkForUpdates(manual=false) {
   try{
     if(updateService.state.phase==='ready'&&manual){updatePromptOpen=true;await installPreparedUpdate();return updateService.state;}
     const state=await updateService.check();
-    if(state.phase==='current'&&manual)await dialog.showMessageBox(window,{type:'info',title:'LuminaDub atualizado',message:'Você já está na build mais recente disponível.'});
+    if(state.phase==='current'&&manual)await showUpdateDialog(window,{type:'info',title:'LuminaDub atualizado',message:'Você já está na build mais recente disponível.'});
     if(!['available','ready'].includes(state.phase)||(!manual&&notifiedBuilds.has(state.buildId)))return state;
     notifiedBuilds.add(state.buildId);updatePromptOpen=true;
     if(state.phase!=='ready'){
-      const choice=await dialog.showMessageBox(window,{type:'info',title:'Nova build do LuminaDub',message:'Uma atualização está disponível: '+state.version,detail:'Baixe a nova build e escolha quando instalar. A instalação aguarda a fila local ficar parada.',buttons:['Baixar atualização','Depois'],defaultId:0,cancelId:1});
+      const choice=await showUpdateDialog(window,{type:'info',title:'Nova build do LuminaDub',message:'Uma atualização está disponível: '+state.version,detail:'Baixe a nova build e escolha quando instalar. A instalação aguarda a fila local ficar parada.',buttons:['Baixar atualização','Depois'],defaultId:0,cancelId:1});
       if(choice.response!==0)return state;
       await updateService.fetchInstaller(path.join(activeRoot,'downloads','updates'));
     }
     await installPreparedUpdate();
     return updateService.state;
   }catch(error){
-    if(manual)await dialog.showMessageBox(window,{type:'error',title:'Atualização não concluída',message:error.message});
+    if(manual)await showUpdateDialog(window,{type:'error',title:'Atualização não concluída',message:error.message});
     return updateService.report({phase:'error',error:error.message});
   }finally{updatePromptOpen=false;}
 }
@@ -191,6 +192,7 @@ async function start() {
     await window.loadFile(connectionPage);
     const remoteValid=await window.webContents.executeJavaScript('Boolean(document.querySelector("#remote-url") && document.querySelector("#remote-token") && window.luminadub.connectRemote)');
     if (!remoteValid) throw new Error('A interface de conexão não passou pela verificação.');
+    await require('./smoke.cjs').smokeUpdateDialogs(window);
     await require('./smoke.cjs').smokeInterface(window,backend,url=>{localOrigin=url;});
     console.log('LuminaDub installer smoke test OK');
     app.exit(0);

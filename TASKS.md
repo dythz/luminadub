@@ -45,3 +45,10 @@ A execução em RunPod ainda não foi validada em hardware remoto. O aplicativo 
 - [x] Adicionar foco inicial em Voltar, Escape para cancelar e bloqueio de confirmação duplicada.
 - [x] Verificar interface fonte e empacotada no GitHub e publicar beta 2 (Actions 46169881254).
 - [ ] Confirmar aviso e instalação da beta 2 a partir da beta 1 no PC do usuário.
+
+## Beta 0.3.0-beta.3
+
+- [x] Substituir avisos de atualização do Windows por janela própria no tema do aplicativo.
+- [x] Restringir respostas IPC à janela de atualização, com retorno seguro ao fechar.
+- [ ] Verificar download, instalação e erro nos testes de interface fonte e empacotada do GitHub.
+- [ ] Confirmar instalação da nova build no PC do usuário.

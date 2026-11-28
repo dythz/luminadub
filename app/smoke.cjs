@@ -41,4 +41,34 @@ async function smokeInterface(window,backend,setOrigin){
     if(!result)throw new Error('A interface não passou pela verificação.');
   }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 }
-module.exports={smokeInterface};
+
+async function smokeUpdateDialogs(parent){
+  const {createUpdateDialog}=require('./update-dialog.cjs');
+  const samples=[
+    {title:'Nova build do LuminaDub',message:'Uma atualização está disponível: 0.3.0-beta.3',detail:'Escolha quando instalar.',buttons:['Baixar atualização','Depois'],cancelId:1},
+    {title:'Instalar atualização',message:'A atualização está pronta para instalar.',buttons:['Instalar agora','Depois'],cancelId:1},
+    {type:'error',title:'Atualização não concluída',message:'Falha de teste <b>literal</b>'},
+  ];
+  for(let index=0;index<samples.length;index++){
+    const sample=samples[index],test=createUpdateDialog(parent,sample);
+    try{
+      await test.ready;
+      await test.window.webContents.executeJavaScript('window.updateDialogReady');
+      const valid=await test.window.webContents.executeJavaScript(`Boolean(
+        getComputedStyle(document.body).backgroundColor==='rgb(16, 21, 28)' &&
+        document.activeElement.dataset.response===${JSON.stringify(String(sample.cancelId??0))} &&
+        document.getElementById('message').textContent===${JSON.stringify(sample.message)} &&
+        !document.querySelector('#message b') &&
+        document.body.classList.contains('error')===${sample.type==='error'}
+      )`);
+      if(!valid)throw new Error('Janela de atualização sem estilo, conteúdo ou foco esperado.');
+      if(index===1){
+        test.window.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'});
+        test.window.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'});
+      }else await test.window.webContents.executeJavaScript("document.querySelector('[data-response=\"0\"]').click()").catch(error=>{if(!test.window.isDestroyed())throw error;});
+      const result=await test.result;
+      if(result.response!==(index===1?1:0))throw new Error('Resposta da atualização não foi propagada.');
+    }finally{if(!test.window.isDestroyed())test.window.destroy();}
+  }
+}
+module.exports={smokeInterface,smokeUpdateDialogs};

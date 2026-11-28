@@ -1,4 +1,6 @@
-# LuminaDub 0.3.0 Beta 2
+# LuminaDub 0.3.0 Beta 3
+
+Avisos de atualização, instalação e erro agora usam uma janela própria no tema escuro do LuminaDub.
 
 Confirmações de exclusão e cancelamento integradas ao visual escuro do aplicativo, com botões claros, foco por teclado e Escape para voltar. Esta build também permite testar o aviso de atualização a partir da beta 0.3.0-beta.1.
 

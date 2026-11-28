@@ -62,3 +62,9 @@ O player fechado interceptava cliques porque `.theater` sobrescrevia a classe `h
 
 - GitHub Actions 46169881254 passou: validação Linux, 34 testes no Windows, modais na interface fonte e empacotada, instaladores e manifesto de atualização. Beta 0.3.0-beta.2 pública com cinco arquivos uploaded.
 - A consulta direta à API no terminal local falhou com ENOTFOUND api.github.com; o conector confirmou a release, mas a detecção/instalação pelo app instalado ainda precisa ser exercitada no PC.
+
+## Beta 0.3.0-beta.3 — avisos de atualização
+
+- 17 testes Node passaram; sintaxe dos novos scripts verificada.
+- Smoke test ampliado para verificar tema escuro, mensagem literal, foco inicial, resposta do botão e Escape nas janelas de download, instalação e erro.
+- O usuário mostrou o aviso real da beta 2 detectada na versão anterior; download e instalação ainda não confirmados.
