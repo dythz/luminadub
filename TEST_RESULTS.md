@@ -51,3 +51,5 @@ O player fechado interceptava cliques porque `.theater` sobrescrevia a classe `h
 - Testes de limpeza removeram saída, hardlink da biblioteca e legendas, preservando entrada e outro curso; prefixos de pasta e travessias inválidas foram verificados.
 - O atualizador detectou uma nova build da mesma versão, rejeitou regressão e instalador de outra origem/digest incorreto e verificou novamente o arquivo antes da instalação.
 - A conexão de controle nativo do Windows ficou indisponível nesta sessão. O teste interativo por cliques e a instalação real de uma atualização permanecem pendentes; o smoke test do Electron no GitHub valida os controles de fila, pasta e atualização com um servidor simulado.
+
+- GitHub Actions 46168880616: validação Linux, 34 testes Windows, interface fonte, build e interface empacotada passaram. Beta 0.3.0-beta.1 publicada com Setup, Portable, servidor, update.json e SHA256SUMS; os cinco arquivos foram confirmados como uploaded na API do GitHub.

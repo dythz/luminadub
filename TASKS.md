@@ -36,5 +36,5 @@ A execução em RunPod ainda não foi validada em hardware remoto. O aplicativo 
 - [x] Implementar cancelamento de vídeo, pasta e fila, com marcador persistente e interrupção do worker próprio.
 - [x] Testar cancelamento em processo isolado e continuação do próximo item.
 - [x] Passar em 34 testes automatizados locais.
-- [ ] Confirmar build e publicação da beta 0.3 no GitHub.
+- [x] Confirmar build e publicação da beta 0.3 no GitHub (Actions 46168880616).
 - [ ] Testar os cliques e o instalador de atualização no PC quando o controle nativo estiver disponível.
