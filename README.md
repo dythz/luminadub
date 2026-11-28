@@ -1,4 +1,15 @@
-# LuminaDub
+<p align="center">
+  <a href="https://dythz.github.io/luminadub/">
+    <img src="./site/assets/mark.svg" width="96" height="96" alt="Logo do LuminaDub">
+  </a>
+</p>
+
+<h1 align="center">LuminaDub</h1>
+
+<p align="center">
+  <strong><a href="https://dythz.github.io/luminadub/">Acessar o site oficial</a></strong> ·
+  <a href="https://github.com/dythz/luminadub/releases">Baixar para Windows</a>
+</p>
 
 Dublagem do inglês para português do Brasil com a voz do narrador. Aplicativo Windows com fila, biblioteca de cursos, player e legendas.
 
