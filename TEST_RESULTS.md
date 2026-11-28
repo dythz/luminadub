@@ -59,3 +59,6 @@ O player fechado interceptava cliques porque `.theater` sobrescrevia a classe `h
 - Os 17 testes Node passaram; scripts alterados passaram na verificação de sintaxe.
 - Smoke test ampliado para abrir e fechar os modais reais de exclusão de pasta, vídeo e cancelamento da fila, verificar tema escuro, foco em Voltar e bloqueio de duplicação, sem executar exclusões.
 - Controle nativo do Windows continua indisponível; aviso e instalação reais da atualização ainda dependem do teste no PC.
+
+- GitHub Actions 46169881254 passou: validação Linux, 34 testes no Windows, modais na interface fonte e empacotada, instaladores e manifesto de atualização. Beta 0.3.0-beta.2 pública com cinco arquivos uploaded.
+- A consulta direta à API no terminal local falhou com ENOTFOUND api.github.com; o conector confirmou a release, mas a detecção/instalação pelo app instalado ainda precisa ser exercitada no PC.

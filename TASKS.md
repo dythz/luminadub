@@ -43,5 +43,5 @@ A execução em RunPod ainda não foi validada em hardware remoto. O aplicativo 
 
 - [x] Substituir confirmações nativas de exclusão e cancelamento por modal no tema do LuminaDub.
 - [x] Adicionar foco inicial em Voltar, Escape para cancelar e bloqueio de confirmação duplicada.
-- [ ] Verificar interface fonte e empacotada no GitHub e publicar beta 2.
+- [x] Verificar interface fonte e empacotada no GitHub e publicar beta 2 (Actions 46169881254).
 - [ ] Confirmar aviso e instalação da beta 2 a partir da beta 1 no PC do usuário.
