@@ -21,7 +21,7 @@ Atualizado em 28/11/2026. Registro do trabalho verificado nesta sessão.
 - [x] Adicionar autenticação ao servidor remoto e guia de preparação do Pod.
 - [x] Preparar pacote de servidor com verificação SHA-256 e extração validada.
 - [x] Passar em 26 testes automatizados locais (14 Node e 12 Python).
-- [ ] Confirmar nova beta 0.2.0 com conexão RunPod e pacote do servidor no GitHub.
+- [x] Confirmar beta 0.2.0 com conexão RunPod, Setup, Portable e pacote de servidor publicados no GitHub.
 - [ ] Configurar conta/Pod do usuário e executar teste real na GPU alugada.
 - [ ] Avaliar cursos longos e qualidade de tradução/voz em conteúdo técnico.
 - [ ] Exercitar interrupção de download de modelos em uma instalação real.
