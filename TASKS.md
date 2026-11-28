@@ -61,4 +61,4 @@ A execução em RunPod ainda não foi validada em hardware remoto. O aplicativo 
 - [x] Salvar a escolha de pausa no ambiente e impedir novos itens enquanto pausada.
 - [x] Excluir o tempo pausado do limite de execução e da estimativa do worker.
 - [x] Testar retomada, cancelamento pausado, persistência e callbacks paralelos.
-- [ ] Confirmar build e publicação da beta 5.
+- [x] Confirmar build e publicação da beta 5 (Actions 46172425440).

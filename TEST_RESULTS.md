@@ -76,3 +76,5 @@ O player fechado interceptava cliques porque `.theater` sobrescrevia a classe `h
 - Testes com worker CPU real verificam progresso parado, mesmo processo após retomar, próximos itens bloqueados, pausa persistente, tempo pausado fora do limite e cancelamento enquanto pausado.
 - Callbacks paralelos compartilham um único intervalo de pausa para não duplicar a contagem de tempo.
 - Smoke test ampliado para Pausar fila/Retomar fila e aviso de estado. Teste de pausa com inferência real na GPU permanece pendente.
+
+- Actions 46172425440 passou: Linux, 17 testes Node e 21 Python no Windows, interface fonte e empacotada com controles de pausa e retomada. Beta 0.3.0-beta.5 pública com os cinco arquivos uploaded. A execução anterior ficou presa no smoke test; o modo de teste agora registra falhas no terminal, encerra sem caixa nativa e tem limite de 90 segundos.
