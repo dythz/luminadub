@@ -7,6 +7,8 @@ const root = path.resolve(__dirname,'..');
 const destination = path.join(root,'build','backend');
 
 async function main() {
+  const version=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version;
+  fs.writeFileSync(path.join(root,'app','build-info.json'),JSON.stringify({version,buildId:process.env.GITHUB_SHA||'local',buildTime:new Date().toISOString()},null,2));
   fs.mkdirSync(path.dirname(destination),{recursive:true});
   // Keep source untouched; only the packaged copy is transformed.
   fs.cpSync(path.join(root,'backend'), destination, {recursive:true,filter:source => !source.split(path.sep).includes('__pycache__') && !source.endsWith('.pyc')});

@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install 'flask>=3,<4'
+      - run: python -m pip install 'flask>=3,<4' psutil
       - run: bash -n runpod/start.sh
       - run: python -m unittest discover -s tests -p 'test_*.py'
   build:
@@ -31,7 +31,7 @@ jobs:
           node-version: '22'
       - run: npm ci --no-audit --no-fund
       - run: npm test
-      - run: python -m pip install "flask>=3,<4"
+      - run: python -m pip install "flask>=3,<4" psutil
       - run: python -m unittest discover -s tests -p 'test_*.py'
       - run: npm run test:smoke
       - run: npm run build:windows
@@ -43,10 +43,12 @@ jobs:
       - name: Preparar pacote do servidor RunPod
         shell: pwsh
         run: Compress-Archive -Path build/backend/* -DestinationPath dist/LuminaDub-Server.zip -Force
+      - name: Criar manifesto de atualização
+        run: node scripts/make-update.cjs
       - name: Calcular SHA-256 dos arquivos
         shell: pwsh
         run: |
-          Get-FileHash dist/LuminaDub-Setup.exe, dist/LuminaDub-Portable.exe, dist/LuminaDub-Server.zip -Algorithm SHA256 |
+          Get-FileHash dist/LuminaDub-Setup.exe, dist/LuminaDub-Portable.exe, dist/LuminaDub-Server.zip, dist/update.json -Algorithm SHA256 |
             ForEach-Object { "$($_.Hash.ToLower())  $([System.IO.Path]::GetFileName($_.Path))" } |
             Set-Content dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
@@ -56,6 +58,7 @@ jobs:
             dist/LuminaDub-Setup.exe
             dist/LuminaDub-Portable.exe
             dist/LuminaDub-Server.zip
+            dist/update.json
             dist/SHA256SUMS.txt
       - name: Publicar beta para Windows
         if: github.ref == 'refs/heads/main'
@@ -63,12 +66,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = 'v0.2.0-beta.1'
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "v$version"
           gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag dist/LuminaDub-Setup.exe dist/LuminaDub-Portable.exe dist/LuminaDub-Server.zip dist/SHA256SUMS.txt --clobber --repo $env:GITHUB_REPOSITORY
+            gh release upload $tag dist/LuminaDub-Setup.exe dist/LuminaDub-Portable.exe dist/LuminaDub-Server.zip dist/update.json dist/SHA256SUMS.txt --clobber --repo $env:GITHUB_REPOSITORY
           } else {
-            gh release create $tag dist/LuminaDub-Setup.exe dist/LuminaDub-Portable.exe dist/LuminaDub-Server.zip dist/SHA256SUMS.txt --target $env:GITHUB_SHA --prerelease --title 'LuminaDub 0.2.0 Beta' --notes-file RELEASE_NOTES.md --repo $env:GITHUB_REPOSITORY
+            gh release create $tag dist/LuminaDub-Setup.exe dist/LuminaDub-Portable.exe dist/LuminaDub-Server.zip dist/update.json dist/SHA256SUMS.txt --target $env:GITHUB_SHA --prerelease --title "LuminaDub $version" --notes-file RELEASE_NOTES.md --repo $env:GITHUB_REPOSITORY
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Publicar release de teste
@@ -76,4 +80,4 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME dist/LuminaDub-Setup.exe dist/LuminaDub-Portable.exe dist/LuminaDub-Server.zip dist/SHA256SUMS.txt --draft --title "LuminaDub $env:GITHUB_REF_NAME" --notes "Versão de teste. Validar instalação limpa antes de publicar."
+        run: gh release create $env:GITHUB_REF_NAME dist/LuminaDub-Setup.exe dist/LuminaDub-Portable.exe dist/LuminaDub-Server.zip dist/update.json dist/SHA256SUMS.txt --draft --title "LuminaDub $env:GITHUB_REF_NAME" --notes "Versão de teste. Validar instalação limpa antes de publicar."

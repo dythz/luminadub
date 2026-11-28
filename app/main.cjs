@@ -1,6 +1,7 @@
 'use strict';
 const {app, BrowserWindow, ipcMain, dialog, shell, safeStorage} = require('electron');
 const {validateRemote, probeRemote, remoteHeaders} = require('./remote.cjs');
+const {UpdateService} = require('./updates.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
@@ -20,6 +21,10 @@ let stopping = false;
 let lastProgress = null;
 let remoteConnection = null;
 let localOrigin = null;
+let updateService;
+let updatePromptOpen = false;
+let uploadsInFlight = false;
+const notifiedBuilds = new Set();
 const backend = app.isPackaged ? path.join(process.resourcesPath, 'backend') : path.join(__dirname, '..', 'backend');
 const installerPath = path.join(__dirname, 'installer.html');
 const installerUrl = pathToFileURL(installerPath).href;
@@ -93,6 +98,55 @@ function remember(root) {
   // Only this small location pointer lives in the Windows profile. Runtime/data do not.
   writeJsonAtomic(settingsPath, {root:activeRoot});
 }
+function sendUpdateState(state) {
+  if(window&&!window.isDestroyed())window.webContents.send('updates:state',state);
+}
+async function queueIsIdle() {
+  if(installer.running||opening||uploadsInFlight)return false;
+  if(!backendProcess||!localOrigin)return true;
+  const response=await fetch(localOrigin+'/api/jobs',{signal:AbortSignal.timeout(5000)});
+  if(!response.ok)throw new Error('Não foi possível verificar a fila local.');
+  const data=await response.json();
+  if(!Array.isArray(data.jobs))throw new Error('Não foi possível verificar a fila local.');
+  return !data.jobs.some(job=>['queued','running'].includes(job.status));
+}
+async function installPreparedUpdate() {
+  if(!await queueIsIdle()){
+    await dialog.showMessageBox(window,{type:'info',title:'Atualização pronta',message:'Conclua ou cancele a fila local antes de instalar.',detail:'O instalador já foi baixado. Clique em Atualizações quando a fila estiver parada.'});
+    return;
+  }
+  const choice=await dialog.showMessageBox(window,{type:'question',title:'Instalar atualização',message:'A atualização está pronta para instalar.',detail:'O LuminaDub será fechado e o instalador será aberto. O ambiente, modelos e vídeos serão preservados. Um Pod conectado continuará ligado no RunPod.',buttons:['Instalar agora','Depois'],defaultId:0,cancelId:1});
+  if(choice.response!==0)return;
+  const filename=await updateService.verifiedInstaller();
+  // Recheck after the dialog: a renderer may have started a job meanwhile.
+  if(!await queueIsIdle())throw new Error('A fila local foi iniciada. Conclua ou cancele antes de atualizar.');
+  await stopBackend();await installer.cancel();
+  await new Promise((resolve,reject)=>{
+    const child=spawn(filename,[],{detached:true,stdio:'ignore',windowsHide:false,shell:false});
+    child.once('error',reject);child.once('spawn',()=>{child.unref();resolve();});
+  });
+  stopping=true;app.quit();
+}
+async function checkForUpdates(manual=false) {
+  if(updatePromptOpen)return updateService.state;
+  try{
+    if(updateService.state.phase==='ready'&&manual){updatePromptOpen=true;await installPreparedUpdate();return updateService.state;}
+    const state=await updateService.check();
+    if(state.phase==='current'&&manual)await dialog.showMessageBox(window,{type:'info',title:'LuminaDub atualizado',message:'Você já está na build mais recente disponível.'});
+    if(!['available','ready'].includes(state.phase)||(!manual&&notifiedBuilds.has(state.buildId)))return state;
+    notifiedBuilds.add(state.buildId);updatePromptOpen=true;
+    if(state.phase!=='ready'){
+      const choice=await dialog.showMessageBox(window,{type:'info',title:'Nova build do LuminaDub',message:'Uma atualização está disponível: '+state.version,detail:'Baixe a nova build e escolha quando instalar. A instalação aguarda a fila local ficar parada.',buttons:['Baixar atualização','Depois'],defaultId:0,cancelId:1});
+      if(choice.response!==0)return state;
+      await updateService.fetchInstaller(path.join(activeRoot,'downloads','updates'));
+    }
+    await installPreparedUpdate();
+    return updateService.state;
+  }catch(error){
+    if(manual)await dialog.showMessageBox(window,{type:'error',title:'Atualização não concluída',message:error.message});
+    return updateService.report({phase:'error',error:error.message});
+  }finally{updatePromptOpen=false;}
+}
 async function start() {
   if (process.platform === 'win32') app.setAppUserModelId('app.luminadub.desktop');
   const portableDir = process.env.PORTABLE_EXECUTABLE_DIR;
@@ -107,6 +161,7 @@ async function start() {
   window = new BrowserWindow({width:1000,height:720,minWidth:780,minHeight:600,icon:path.join(__dirname,'icon.png'),backgroundColor:'#08090b',titleBarStyle:'hidden',titleBarOverlay:{color:'#08090b',symbolColor:'#c9d1d9',height:34},show:false,
     webPreferences:{preload:path.join(__dirname, 'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
   window.removeMenu();
+  window.webContents.on('did-navigate',()=>{uploadsInFlight=false;});
   window.once('ready-to-show', () => window.show());
   window.webContents.session.webRequest.onBeforeSendHeaders((details, callback) => {
     callback({requestHeaders:remoteHeaders(details.url,details.requestHeaders,remoteConnection)});
@@ -120,6 +175,8 @@ async function start() {
     if (![installerUrl,bootUrl,connectionUrl].includes(url) && !(current.startsWith('http://127.0.0.1:') && new URL(url).origin === new URL(current).origin) && new URL(url).origin !== remoteConnection?.origin) event.preventDefault();
   });
   installer = new Installer(backend, progress);
+  const build=readJson(path.join(__dirname,'build-info.json'))||{version:app.getVersion(),buildId:'local',buildTime:'1970-01-01'};
+  updateService=new UpdateService(build,{onState:sendUpdateState});
   registerIpc();
   window.on('close', event => {
     if (installer.running && !stopping) {
@@ -134,9 +191,7 @@ async function start() {
     await window.loadFile(connectionPage);
     const remoteValid=await window.webContents.executeJavaScript('Boolean(document.querySelector("#remote-url") && document.querySelector("#remote-token") && window.luminadub.connectRemote)');
     if (!remoteValid) throw new Error('A interface de conexão não passou pela verificação.');
-    await window.loadFile(path.join(backend, 'static', 'index.html'));
-    const playerHidden = await window.webContents.executeJavaScript('getComputedStyle(document.getElementById("playerSection")).display === "none"');
-    if (!playerHidden) throw new Error('O player fechado está cobrindo os controles da interface.');
+    await require('./smoke.cjs').smokeInterface(window,backend,url=>{localOrigin=url;});
     console.log('LuminaDub installer smoke test OK');
     app.exit(0);
   }
@@ -149,9 +204,16 @@ async function start() {
     try { await openBackend(); } catch { /* installer screen already displays the recoverable startup error */ }
   }
   else await window.loadFile(installerPath);
+  if(app.isPackaged&&!process.argv.includes('--smoke-test')){
+    const first=setTimeout(()=>checkForUpdates(false),30000);first.unref();
+    const recurring=setInterval(()=>checkForUpdates(false),6*60*60*1000);recurring.unref();
+  }
 }
 
 function registerIpc() {
+  ipcMain.on('uploads:state',(event,busy)=>{try{trustedSettings(event);uploadsInFlight=busy===true;}catch{}});
+  ipcMain.handle('updates:check',event=>{trustedSettings(event);return checkForUpdates(true);});
+  ipcMain.handle('updates:state',event=>{trustedSettings(event);return updateService.state;});
   ipcMain.handle('connection:settings',async event=>{trustedSettings(event);await showConnections();return {ok:true};});
   ipcMain.handle('connection:get',event=>{trustedConnection(event);const saved=readJson(connectionPath);return {url:saved?.url||'',saved:!!savedRemote()};});
   ipcMain.handle('connection:connect',async(event,input)=>{trustedConnection(event);try{await openRemote(input,input?.remember===true);if(input?.remember!==true){const saved=readJson(connectionPath);if(saved)writeJsonAtomic(connectionPath,{...saved,mode:'local'});}return {ok:true};}catch(error){return {ok:false,error:error.message};}});

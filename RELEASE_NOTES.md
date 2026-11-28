@@ -1,4 +1,4 @@
-# LuminaDub 0.2.0 Beta
+# LuminaDub 0.3.0 Beta
 
 Dublagem local do inglês para português do Brasil com a voz do narrador.
 
@@ -21,3 +21,10 @@ O app permite escolher Este PC ou RunPod, testar a URL HTTPS e autenticar o serv
 O pacote `LuminaDub-Server.zip` contém o servidor sem modelos e sem dados de usuários. Prepare um Pod seguindo [runpod/GUIA.md](https://github.com/dythz/luminadub/blob/main/runpod/GUIA.md).
 
 Esta versão não cria, aluga ou desliga Pods. Fechar o aplicativo não encerra a cobrança. A conexão e a autenticação foram testadas com testes automatizados; a execução em uma GPU alugada ainda depende da configuração do Pod do usuário.
+
+## Atualizações, limpeza e cancelamento
+
+- O aplicativo verifica novas builds ao abrir e oferece download/instalação com SHA-256 verificado. Também detecta recompilações da mesma versão. A fila local precisa estar parada antes de instalar.
+- Cursos e módulos podem ser excluídos da biblioteca, incluindo vídeos dublados, legendas organizadas e progresso. Arquivos originais e uploads de entrada são preservados.
+- Cancelamento de vídeo pendente ou em andamento, pasta da fila e fila inteira; itens cancelados não voltam automaticamente após reiniciar.
+- Quem está na versão 0.2 precisa instalar esta versão uma vez para receber o verificador de atualizações. Versões futuras serão oferecidas pelo próprio aplicativo.

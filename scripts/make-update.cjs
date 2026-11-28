@@ -1,0 +1,11 @@
+'use strict';
+const fs=require('node:fs');
+const path=require('node:path');
+const crypto=require('node:crypto');
+const root=path.resolve(__dirname,'..');
+const info=JSON.parse(fs.readFileSync(path.join(root,'app','build-info.json'),'utf8'));
+const setup=fs.readFileSync(path.join(root,'dist','LuminaDub-Setup.exe'));
+if(!/^[a-f0-9]{40}$/i.test(info.buildId))throw new Error('Build ID inválido.');
+const manifest={schema:1,...info,setup:{url:'https://github.com/dythz/luminadub/releases/download/v'+info.version+'/LuminaDub-Setup.exe',sha256:crypto.createHash('sha256').update(setup).digest('hex'),size:setup.length}};
+fs.writeFileSync(path.join(root,'dist','update.json'),JSON.stringify(manifest,null,2)+'\n');
+console.log('Manifesto de atualização criado.');

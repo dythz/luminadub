@@ -43,3 +43,11 @@ O player fechado interceptava cliques porque `.theater` sobrescrevia a classe `h
 - Nenhum Pod foi alugado e nenhum vídeo foi enviado à nuvem nesta sessão. O teste ponta a ponta na GPU remota permanece pendente.
 
 - GitHub Actions 46164323078: validação Linux, testes Windows, interface fonte, build e interface empacotada passaram; beta 0.2.0 publicada com pacote do servidor e hashes.
+
+## Beta 0.3 — atualizações, exclusão de pastas e cancelamento
+
+- 17 testes Node e 17 Python passaram localmente.
+- O teste de execução usa o loop real de JobQueue e um worker CPU isolado: cancelou um vídeo em andamento e outro pendente, substituiu os canais do processo e concluiu o terceiro item, sem publicar os cancelados.
+- Testes de limpeza removeram saída, hardlink da biblioteca e legendas, preservando entrada e outro curso; prefixos de pasta e travessias inválidas foram verificados.
+- O atualizador detectou uma nova build da mesma versão, rejeitou regressão e instalador de outra origem/digest incorreto e verificou novamente o arquivo antes da instalação.
+- A conexão de controle nativo do Windows ficou indisponível nesta sessão. O teste interativo por cliques e a instalação real de uma atualização permanecem pendentes; o smoke test do Electron no GitHub valida os controles de fila, pasta e atualização com um servidor simulado.

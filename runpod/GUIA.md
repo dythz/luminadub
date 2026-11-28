@@ -59,3 +59,15 @@ Nas próximas sessões, ligue um Pod com o mesmo volume e execute o script novam
 - **Terminal fechou:** retome a sessão do servidor; o aplicativo não instala nem controla o Pod por conta própria.
 
 Referências oficiais: [portas HTTP](https://docs.runpod.io/pods/configuration/expose-ports), [volumes persistentes](https://docs.runpod.io/storage/network-volumes).
+
+## Atualizar o servidor do Pod
+
+O atualizador do Windows não troca o servidor remoto. Conclua ou cancele a fila do Pod, interrompa o servidor no terminal, atualize o checkout e inicie novamente:
+
+```bash
+cd /workspace/luminadub-source
+git pull --ff-only
+bash runpod/start.sh
+```
+
+O script usa o pacote da release correspondente, confere SHA-256 e reutiliza o ambiente e os modelos do volume quando as dependências não mudaram. Os novos controles de cancelar a fila e excluir pastas aparecem na interface servida pelo Pod atualizado.

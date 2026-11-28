@@ -443,6 +443,7 @@ body.ready .rise{opacity:1;transform:none;filter:none;
 }
 </style>
 <link rel="stylesheet" href="/static/courses.css">
+<link rel="stylesheet" href="/static/management.css">
 </head>
 <body class="bg-background text-on-surface h-screen overflow-hidden flex flex-col">
 <div id="introSplash" role="status" aria-live="polite" aria-label="Carregando LuminaDub">
@@ -1381,9 +1382,9 @@ function emptyState(icon,title,sub,cta,view,extra){
 var lastJobs=[],uploadPending=[],queueOpen={};
 function jobCard(j){
     var pct=Math.round((j.progress||0)*100),div=document.createElement('div'),name=esc(j.filename||j.project_id);
-    var st=j.status==='running'?'running':j.status==='queued'?'queued':(j.result==='ok'?'done':'error');
-    var tile={running:['tile aurora','progress_activity','animate-spin'],queued:['tile','schedule',''],done:['tile ok','check',''],error:['tile err','error','']}[st];
-    var sub={running:esc((j.stage||'Processando').split(':')[0]),queued:'Na fila',done:'Pronto para assistir',error:''}[st];
+    var st=j.status==='running'?'running':j.status==='queued'?'queued':(j.result==='cancelled'?'cancelled':j.result==='ok'?'done':'error');
+    var tile={running:['tile aurora','progress_activity','animate-spin'],queued:['tile','schedule',''],cancelled:['tile','cancel',''],done:['tile ok','check',''],error:['tile err','error','']}[st];
+    var sub={running:esc((j.stage||'Processando').split(':')[0]),queued:'Na fila',cancelled:'Cancelado',done:'Pronto para assistir',error:''}[st];
     div.className='queue-item card'+(st==='running'?' live':'');
     div.innerHTML='<div class="flex items-center gap-3"><span class="'+tile[0]+'"><span class="material-symbols-outlined '+tile[2]+'">'+tile[1]+'</span></span>'+
         '<div class="min-w-0 flex-1"><p class="card-title truncate" title="'+name+'">'+name+'</p><p class="card-sub truncate"></p></div>'+
@@ -1394,20 +1395,20 @@ function jobCard(j){
     var pb=div.querySelector('[data-play]');if(pb)pb.onclick=function(){loadResults(j.project_id)};
     return div;
 }
-var Q_ICON={done:['check_circle','text-tertiary','FILL'],running:['progress_activity','text-primary-fixed animate-spin',''],queued:['schedule','text-on-surface-variant',''],error:['error','text-error','FILL'],upload:['upload','text-on-surface-variant','']};
-function lessonState(j){return j.status==='running'?'running':j.status==='queued'?'queued':(j.result==='ok'?'done':'error')}
+var Q_ICON={cancelled:['cancel','text-on-surface-variant',''],done:['check_circle','text-tertiary','FILL'],running:['progress_activity','text-primary-fixed animate-spin',''],queued:['schedule','text-on-surface-variant',''],error:['error','text-error','FILL'],upload:['upload','text-on-surface-variant','']};
+function lessonState(j){return j.status==='running'?'running':j.status==='queued'?'queued':(j.result==='cancelled'?'cancelled':j.result==='ok'?'done':'error')}
 function folderCard(root,items){
-    var c={done:0,running:0,queued:0,error:0,upload:0},run=null;
+    var c={done:0,running:0,queued:0,error:0,upload:0,cancelled:0},run=null;
     items.forEach(function(it){c[it.state]++;if(it.state==='running')run=it.job});
-    var total=items.length,frac=(c.done+c.error+(run?(run.progress||0):0))/Math.max(total,1);
+    var total=items.length,frac=(c.done+c.error+c.cancelled+(run?(run.progress||0):0))/Math.max(total,1);
     var finished=!c.running&&!c.queued&&!c.upload;
-    var line=finished?(c.error?(c.done+' prontas · '+c.error+' com erro'):'Pasta concluída'):
+    var line=finished?(c.cancelled?(c.done+' prontas · '+c.cancelled+' canceladas'):c.error?(c.done+' prontas · '+c.error+' com erro'):'Pasta concluída'):
         (run?('Dublando: '+splitRel(run.rel_path).lesson):(c.upload?('Enviando: faltam '+c.upload):'Na fila'));
     var open=!!queueOpen[root];
     var div=document.createElement('div');
     div.className='queue-item card'+(run?' live':'');
     div.innerHTML='<div class="flex items-center gap-3 cursor-pointer" data-q="toggle">'+
-        '<span class="'+(finished&&!c.error?'tile ok':'tile aurora')+'"><span class="material-symbols-outlined" style="font-variation-settings:\'FILL\' 1">'+(finished&&!c.error?'task_alt':(open?'folder_open':'folder'))+'</span></span>'+
+        '<span class="'+(finished&&!c.error&&!c.cancelled?'tile ok':'tile aurora')+'"><span class="material-symbols-outlined" style="font-variation-settings:\'FILL\' 1">'+(finished&&!c.error&&!c.cancelled?'task_alt':(open?'folder_open':'folder'))+'</span></span>'+
         '<div class="min-w-0 flex-1"><p class="card-title truncate" title="'+esc(root)+'">'+esc(root)+'</p><p class="card-sub truncate">'+esc(line)+'</p></div>'+
         '<span class="pill">'+c.done+'/'+total+'</span>'+
         (c.done?'<button data-q="zip" class="icon-btn" title="Baixar as prontas desta pasta (.zip)"><span class="material-symbols-outlined">download</span></button>':'')+
@@ -1443,7 +1444,7 @@ function folderCard(root,items){
 function renderQueue(){
     fetch('/api/jobs').then(function(r){return r.json()}).then(function(data){
         lastJobs=(data.jobs||[]).map(function(j){j.progress=Math.max(0,Math.min(1,j.progress||0));return j});
-        lastJobs.forEach(function(j){if(j.status==='done')sessionFinished(j.session_id,j.project_id,j.result==='ok',j.error)});
+        lastJobs.forEach(function(j){if(j.status==='done'){if(j.result==='cancelled')sessionCancelled(j.session_id);else sessionFinished(j.session_id,j.project_id,j.result==='ok',j.error)}});
         drawQueue();
     }).catch(function(){});
 }
@@ -1639,7 +1640,7 @@ function drawDownloads(){
 }
 
 // ── CHUNKED UPLOAD ──
-async function uploadInChunks(file, fileIdx, totalFiles){
+async function uploadInChunks(file, fileIdx, totalFiles, signal){
     var CHUNK=10*1024*1024; // 10 MB per chunk
     var PARALLEL=4;         // 4 simultaneous uploads
     var MAX_RETRY=3;
@@ -1663,13 +1664,13 @@ async function uploadInChunks(file, fileIdx, totalFiles){
         if(pid)fd.append('project_id',pid);
         for(var attempt=0;attempt<MAX_RETRY;attempt++){
             try{
-                var resp=await fetch('/api/upload/chunk',{method:'POST',body:fd});
+                var resp=await fetch('/api/upload/chunk',{method:'POST',body:fd,signal:signal});
                 if(!resp.ok){var t=await resp.text();throw new Error('HTTP '+resp.status+': '+t)}
                 var data=await resp.json();
                 if(data.error)throw new Error(data.error);
                 return data;
             }catch(e){
-                if(attempt===MAX_RETRY-1)throw e;
+                if((signal&&signal.aborted)||attempt===MAX_RETRY-1)throw e;
                 await new Promise(function(r){setTimeout(r,1000*(attempt+1));});
             }
         }
@@ -1699,11 +1700,15 @@ async function uploadInChunks(file, fileIdx, totalFiles){
 }
 
 // ── START PIPELINE ──
+var uploadControl=null;
 document.getElementById('startBtn').addEventListener('click',async function(){
+    if(uploadControl){toast('Aguarde ou cancele o envio atual.','info');return}
     if(!videoFiles.length){toast('Selecione pelo menos um video','err');return}
     try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}
     var btn=this;
     var filesToSend=[...videoFiles];
+    uploadControl={stop:false,skipFolders:new Set(),controller:null,currentRel:''};
+    if(window.luminadub&&window.luminadub.setUploadState)window.luminadub.setUploadState(true);
     // Clear file list immediately
     videoFiles=[];
     renderFileList();
@@ -1717,9 +1722,12 @@ document.getElementById('startBtn').addEventListener('click',async function(){
 
     for(var i=0;i<filesToSend.length;i++){
         var file=filesToSend[i];
+        if(uploadControl.stop)break;
+        if(uploadControl.skipFolders.has(splitRel(relPathOf(file)).root))continue;
+        uploadControl.currentRel=relPathOf(file);uploadControl.controller=new AbortController();
         if(i>0){var prevRel=relPathOf(filesToSend[i-1]);uploadPending=uploadPending.filter(function(p,k,arr){return !(p.rel===prevRel&&arr.findIndex(function(x){return x.rel===prevRel})===k)});lastQueueKey='';renderQueue()}
         try{
-            var up=await uploadInChunks(file,i,filesToSend.length);
+            var up=await uploadInChunks(file,i,filesToSend.length,uploadControl.controller.signal);
             if(!up||up.error){console.error('Upload error:',up&&up.error);toast(file.name+': '+((up&&up.error)||'falha no upload'),'err');continue}
             var pid=up.project_id;
             var sid=pid+'-'+Date.now()+'-'+i;
@@ -1736,16 +1744,20 @@ document.getElementById('startBtn').addEventListener('click',async function(){
 
             activeSessions[sid]={projectId:pid,filename:file.name};
             listenSSE(sid);
+            if(uploadControl.stop||uploadControl.skipFolders.has(splitRel(relPathOf(file)).root)){await cancelSessions([sid]);continue}
             toast(file.name+' enviado para a fila','info');
         }catch(e){
+            if(uploadControl.stop||e.name==='AbortError')continue;
             console.error('Error sending file:',file.name,e);
             toast(file.name+': erro ao enviar','err');
         }
     }
 
     if(filesToSend.length){var lastRel=relPathOf(filesToSend[filesToSend.length-1]);uploadPending=uploadPending.filter(function(p,k,arr){return !(p.rel===lastRel&&arr.findIndex(function(x){return x.rel===lastRel})===k)})}
+    var stopped=uploadControl.stop;uploadPending=uploadPending.filter(function(p){return !filesToSend.some(function(f){return relPathOf(f)===p.rel})});uploadControl=null;
+    if(window.luminadub&&window.luminadub.setUploadState)window.luminadub.setUploadState(false);
     lastQueueKey='';renderQueue();
-    setHeaderStatus('Na fila','#3D8BFF','rgba(61,139,255,0.1)');
+    setHeaderStatus(stopped?'Cancelado':'Na fila','#3D8BFF','rgba(61,139,255,0.1)');
     btn.disabled=false;
     btn.innerHTML='<span class="btn-tile"><span class="material-symbols-outlined">bolt</span></span>Iniciar dublagem';
 });
@@ -1758,6 +1770,7 @@ function setHeaderStatus(text,color,bg){
 // ── SSE ──
 function listenSSE(sid){
     var es=new EventSource('/api/events/'+sid);
+    es.addEventListener('cancelled',function(){es.close();sessionCancelled(sid);renderQueue()});
     es.addEventListener('queue',function(e){var d=JSON.parse(e.data);setHeaderStatus('Fila: posicao '+d.position,'#3D8BFF','rgba(61,139,255,0.1)');renderQueue()});
     es.addEventListener('queue_start',function(e){resetPipelineUI();setHeaderStatus('Processando','#3D8BFF','rgba(61,139,255,0.1)');renderQueue()});
     es.addEventListener('stage_start',function(e){
@@ -2094,6 +2107,8 @@ setInterval(renderDownloads,5000);
 renderQueue();renderDownloads();
 </script>
 <script src="/static/courses.js"></script>
+<script src="/static/management.js"></script>
+<script src="/static/desktop-updates.js"></script>
 <div id="toasts"></div>
 </body>
 </html>

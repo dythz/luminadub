@@ -12,3 +12,5 @@ backend/__pycache__/
 **/*.pyc
 .preview/
 test-results/
+
+app/build-info.json

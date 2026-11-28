@@ -66,3 +66,15 @@ O GitHub Pages publica `site/`. O workflow Windows valida os testes, a sintaxe d
 Instalação real no G:, reabertura, dublagem completa de 25 segundos, fila de duas aulas com subpasta, reprodução e conclusão persistente foram exercitadas no Windows. Os testes de autenticação remota e do pacote do servidor usam serviços simulados, sem alugar GPU.
 
 Traduções técnicas e semelhança da voz ainda precisam de revisão. Cursos longos, GPUs diferentes e a execução real no RunPod exigem validação adicional. Veja [TASKS.md](TASKS.md).
+
+## Atualizações, cancelamento e limpeza
+
+A partir da beta 0.3, o app verifica novas builds ao abrir e periodicamente. Em **Atualizações**, você também pode verificar manualmente, baixar e escolher quando instalar. O instalador é validado por SHA-256; a instalação espera os envios e a fila local ficarem parados. Uma recompilação da mesma versão é identificada pelo commit e pela data da build.
+
+Quem está numa versão anterior precisa instalar a beta 0.3 uma vez para receber o verificador. No Portable, a atualização abre o Setup; use o aplicativo instalado para continuar na versão nova. Para publicar uma nova versão, altere `package.json` e `package-lock.json`; o workflow usa a versão para nomear a release e gera `update.json` automaticamente.
+
+Na Fila, **Cancelar vídeo**, **Cancelar pasta** e **Cancelar toda a fila** interrompem os itens selecionados. O processamento em andamento é interrompido no worker do aplicativo e os demais itens continuam. O cancelamento é persistido para não retomar o item ao reiniciar.
+
+Na Biblioteca, **Excluir pasta** e **Excluir módulo** removem os vídeos dublados, legendas, cópias organizadas e progresso correspondentes, após confirmação. Os arquivos originais e as cópias de entrada dos projetos são preservados. Uma pasta com trabalho ativo precisa ter a fila concluída ou cancelada antes da exclusão.
+
+Para o RunPod receber os controles novos, atualize também o servidor conforme `runpod/GUIA.md`; atualizar apenas o aplicativo Windows não modifica o Pod.

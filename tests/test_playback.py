@@ -33,3 +33,6 @@ class PlaybackTests(unittest.TestCase):
             store.update("second", {"position": 8})
             self.assertEqual(store.all()["first"]["position"], 25)
             self.assertEqual(store.all()["second"]["position"], 8)
+            store.remove_many(["first"])
+            self.assertNotIn("first", store.all())
+            self.assertEqual(store.all()["second"]["position"], 8)

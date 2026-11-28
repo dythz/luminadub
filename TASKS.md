@@ -27,3 +27,14 @@ Atualizado em 28/11/2026. Registro do trabalho verificado nesta sessão.
 - [ ] Exercitar interrupção de download de modelos em uma instalação real.
 
 A execução em RunPod ainda não foi validada em hardware remoto. O aplicativo não aluga GPUs nem encerra a cobrança automaticamente.
+
+## Beta 0.3
+
+- [x] Implementar detecção de nova versão e de nova build da mesma versão, com download verificado e confirmação de instalação.
+- [x] Bloquear instalação enquanto há envios ou fila local ativos.
+- [x] Implementar exclusão de curso/módulo, removendo também cópias dubladas organizadas e legendas.
+- [x] Implementar cancelamento de vídeo, pasta e fila, com marcador persistente e interrupção do worker próprio.
+- [x] Testar cancelamento em processo isolado e continuação do próximo item.
+- [x] Passar em 34 testes automatizados locais.
+- [ ] Confirmar build e publicação da beta 0.3 no GitHub.
+- [ ] Testar os cliques e o instalador de atualização no PC quando o controle nativo estiver disponível.

@@ -122,7 +122,7 @@ if _IS_MAIN_PROCESS:
     _cleanup_stale_chunks()
 
 # Events that end a job (and its SSE stream).
-TERMINAL_EVENTS = ("done", "error", "stage_error")
+TERMINAL_EVENTS = ("done", "error", "stage_error", "cancelled")
 
 
 # ── Organização por pastas ──────────────────────────────────────────────────
@@ -309,7 +309,11 @@ def _get_upload_lock(project_id: str) -> Lock:
 
 # ── Job Queue ─────────────────────────────────────────────────────────
 
-class JobQueue:
+from queue_cancel import CancellationSupport
+from library_cleanup import folder_parts, matches_folder, remove_outputs
+
+
+class JobQueue(CancellationSupport):
     """FIFO queue that runs video pipelines in a single persistent worker
     process — kept alive across jobs so loaded models (Demucs/Whisper/Qwen3-TTS,
     see models/model_cache.py) stay warm in VRAM instead of reloading from
@@ -325,6 +329,9 @@ class JobQueue:
         self._active: dict | None = None
         self._done: list[dict] = []
         self._counter = 0
+        self._cancel_root = CONFIG.PROJECTS_DIR
+        self._emit_cancel = lambda *args: sse_send(*args)
+        self._worker_stop_failed = False
         self._mp_ctx = mp.get_context("spawn")
         self._job_input_queue = self._mp_ctx.Queue()
         self._event_queue = self._mp_ctx.Queue()
@@ -386,6 +393,11 @@ class JobQueue:
 
     def enqueue(self, session_id: str, project_id: str, filename: str, config_overrides: dict) -> int:
         with self._lock:
+            if self._worker_stop_failed:
+                raise ValueError("Reinicie o aplicativo para liberar o worker antes de continuar.")
+            if any(j["project_id"] == project_id for j in ([self._active] if self._active else []) + self._queue):
+                raise ValueError("Este vídeo já está na fila.")
+            (CONFIG.PROJECTS_DIR / project_id / "cancelled.json").unlink(missing_ok=True)
             self._counter += 1
             job = {
                 "id": self._counter,
@@ -420,7 +432,13 @@ class JobQueue:
 
     def _execute(self, job: dict):
         try:
+            if job.get("cancel_requested"):
+                self._finish_cancel(job)
+                return
             self._ensure_worker_alive()
+            if job.get("cancel_requested"):
+                self._finish_cancel(job)
+                return
             self._job_input_queue.put((job["project_id"], job["session_id"], job["config_overrides"]))
             with self._worker_lock:
                 self._jobs_sent_to_worker += 1
@@ -430,6 +448,10 @@ class JobQueue:
             job_start = time.time()
 
             while True:
+                if job.get("cancel_requested"):
+                    self._stop_cancelled_worker()
+                    self._finish_cancel(job)
+                    break
                 # Hard timeout — kill and replace the persistent worker, losing its warm cache
                 if time.time() - job_start > self.MAX_JOB_SECONDS:
                     logger.error(f"[WORKER] Job {job['id']} timed out, killing worker")
@@ -470,16 +492,19 @@ class JobQueue:
                     continue
 
                 self.update_job(sid, data.get("frac", 0), data.get("desc", ""))
-                sse_send(sid, event, data)
                 if event in TERMINAL_EVENTS:
+                    with self._lock:
+                        if job.get("cancel_requested"):
+                            continue
+                        job["result"] = "ok" if event == "done" else "error"
+                        if event != "done":
+                            job["error"] = data.get("error") or data.get("message") or "Erro"
                     if event == "done":
-                        job["result"] = "ok"
                         _publish_to_library(job["project_id"])
-                    else:
-                        job["result"] = "error"
-                        job["error"] = data.get("error") or data.get("message") or "Erro"
+                    sse_send(sid, event, data)
                     self._retire_worker_if_due()
                     break
+                sse_send(sid, event, data)
 
         except Exception as e:
             logger.exception(f"[WORKER] Job {job['id']} failed: {e}")
@@ -495,7 +520,7 @@ class JobQueue:
                     self._done = self._done[-1000:]
                 self._active = None
                 sse_queues.pop(job["session_id"], None)
-                if self._queue:
+                if self._queue and not self._worker_stop_failed:
                     next_job = self._queue.pop(0)
                     self._active = next_job
                     next_job["status"] = "running"
@@ -596,6 +621,8 @@ def _resume_unfinished_projects():
         video_files = list((project_dir / "input").glob("*")) if (project_dir / "input").exists() else []
         if not video_files:
             continue
+        if (project_dir / "cancelled.json").exists():
+            continue
         if "merge" in _read_completed_stages(project_dir):
             already_done_filenames.add(_video_key(video_files[0]))
 
@@ -614,6 +641,8 @@ def _resume_unfinished_projects():
         completed_stages = state.get("completed_stages", [])
         if "merge" in completed_stages:
             continue  # already finished
+        if (project_dir / "cancelled.json").exists():
+            continue  # cancelled by the user, never auto-resume after restarting
         if state.get("error"):
             continue  # failed with an error, not a crash: rerunning would just fail again
 
@@ -831,6 +860,8 @@ def list_downloads():
             if not output_dir.exists():
                 continue
             for f in output_dir.iterdir():
+                if (project_dir / "cancelled.json").exists():
+                    continue
                 if f.is_file() and f.suffix.lower() == ".mp4" and "_dublado_pt" in f.name:
                     stat = f.stat()
                     url = f"/api/file/{project_dir.name}/output/{quote(f.name)}"
@@ -959,15 +990,51 @@ def download_zip():
     })
 
 
+def _delete_library_projects(ids):
+    active = {j["project_id"] for j in job_queue.get_all_jobs() if j["status"] in ("running", "queued")}
+    if active.intersection(ids):
+        return jsonify({"error": "Conclua ou cancele a fila desta pasta antes de excluir."}), 409
+    removed = []
+    try:
+        for pid in ids:
+            remove_outputs(CONFIG.PROJECTS_DIR, LIBRARY_DIR, THUMBS_DIR, pid, _project_meta(pid).get("rel_path", ""))
+            PLAYBACK.remove_many([pid])
+            removed.append(pid)
+    except (OSError, ValueError):
+        return jsonify({"error": "Não foi possível excluir todos os arquivos. Feche o player e tente novamente.", "deleted": removed}), 423
+    return jsonify({"status": "deleted", "deleted": removed})
+
+
+@app.route("/api/library/delete-folder", methods=["POST"])
+def delete_library_folder():
+    folder = (request.get_json(silent=True) or {}).get("path")
+    try:
+        folder_parts(folder)
+    except ValueError:
+        return jsonify({"error": "Pasta inválida"}), 400
+    ids = [p.name for p in CONFIG.PROJECTS_DIR.iterdir() if p.is_dir() and matches_folder(_project_meta(p.name).get("rel_path", ""), folder)]
+    if not ids:
+        return jsonify({"error": "Pasta não encontrada"}), 404
+    return _delete_library_projects(ids)
+
+
 @app.route("/api/downloads/<project_id>", methods=["DELETE"])
 def delete_download(project_id):
-    """Remove a project's dubbed output (frees disk — keeps input/work untouched)."""
-    output_dir = CONFIG.PROJECTS_DIR / project_id / "output"
-    if not output_dir.exists():
+    import re
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", project_id):
+        return jsonify({"error": "Projeto inválido"}), 400
+    if not (CONFIG.PROJECTS_DIR / project_id / "output").exists():
         return jsonify({"error": "Not found"}), 404
-    import shutil
-    shutil.rmtree(str(output_dir), ignore_errors=True)
-    return jsonify({"status": "deleted", "project_id": project_id})
+    return _delete_library_projects([project_id])
+
+
+@app.route("/api/queue/cancel", methods=["POST"])
+def cancel_queue_jobs():
+    try:
+        result = job_queue.cancel_many((request.get_json(silent=True) or {}).get("sessions"))
+    except ValueError:
+        return jsonify({"error": "Itens da fila inválidos"}), 400
+    return jsonify({"jobs": result})
 
 
 @app.route("/api/start", methods=["POST"])
@@ -975,7 +1042,8 @@ def start_pipeline():
     """Start the dubbing pipeline for a project (queued)."""
     data = request.json or {}
     project_id = data.get("project_id")
-    if not project_id:
+    import re
+    if not isinstance(project_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", project_id):
         return jsonify({"error": "project_id required"}), 400
 
     input_dir = CONFIG.PROJECTS_DIR / project_id / "input"
@@ -1029,7 +1097,11 @@ def start_pipeline():
     q = Queue(maxsize=500)
     sse_queues[session_id] = q
 
-    position = job_queue.enqueue(session_id, project_id, filename, config_overrides)
+    try:
+        position = job_queue.enqueue(session_id, project_id, filename, config_overrides)
+    except ValueError as error:
+        sse_queues.pop(session_id, None)
+        return jsonify({"error": str(error)}), 409
 
     result = {"status": "started", "project_id": project_id}
     if position > 0:

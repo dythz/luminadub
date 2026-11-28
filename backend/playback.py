@@ -24,6 +24,16 @@ class PlaybackStore:
         with self.lock:
             return self._read()
 
+    def remove_many(self, ids):
+        with self.lock:
+            state = self._read()
+            for pid in ids:
+                state.pop(pid, None)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            temp = self.path.with_suffix(".tmp")
+            temp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
+            os.replace(temp, self.path)
+
     def update(self, pid, data):
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", pid):
             raise ValueError("Invalid project")

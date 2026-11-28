@@ -85,6 +85,8 @@ def _prefetch_project(project_id: str, config_overrides: dict) -> None:
         t0 = time.time()
         log.info(f"[OVERLAP] Adiantando o proximo video ({project_id}) enquanto a voz e gerada")
         for stage_name in _PREFETCH_STAGES:
+            if (project_dir / "cancelled.json").exists():
+                return
             if stage_name in state.completed_stages:
                 continue
             if stage_name == "separate" and not config.enable_vocal_separation:

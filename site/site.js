@@ -30,16 +30,15 @@ async function updateRelease() {
   const label = document.getElementById('release-label');
   const status = document.getElementById('release-status');
   try {
-    let response = await fetch('https://api.github.com/repos/dythz/luminadub/releases/tags/v0.2.0-beta.1', {signal:AbortSignal.timeout(7000)});
-    if (response.status === 404) response = await fetch('https://api.github.com/repos/dythz/luminadub/releases/tags/v0.1.0-beta.1', {signal:AbortSignal.timeout(7000)});
-    if (response.status === 404) {
+    const response = await fetch('https://api.github.com/repos/dythz/luminadub/releases?per_page=10', {signal:AbortSignal.timeout(7000)});
+    if (!response.ok) return;
+    const releases = await response.json();
+    const release = releases.find(item => !item.draft && item.assets?.some(asset => asset.name === 'LuminaDub-Setup.exe' && asset.state === 'uploaded'));
+    if (!release) {
       label.textContent = 'Acompanhar o lançamento';
-      document.getElementById('release-link').href = 'https://github.com/dythz/luminadub';
       status.textContent = 'O instalador para Windows ainda não foi publicado.';
       return;
     }
-    if (!response.ok) return;
-    const release = await response.json();
     const asset = release.assets?.find(item => item.name === 'LuminaDub-Setup.exe' && item.state === 'uploaded');
     if (!asset) { status.textContent = 'Consulte os arquivos disponíveis na página de releases.'; return; }
     const url = new URL(asset.browser_download_url);
