@@ -207,7 +207,7 @@ async function start() {
   }
   else await window.loadFile(installerPath);
   if(app.isPackaged&&!process.argv.includes('--smoke-test')){
-    const first=setTimeout(()=>checkForUpdates(false),30000);first.unref();
+    const first=setTimeout(()=>checkForUpdates(false),3000);first.unref();
     const recurring=setInterval(()=>checkForUpdates(false),6*60*60*1000);recurring.unref();
   }
 }

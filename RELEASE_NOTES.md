@@ -1,4 +1,6 @@
-# LuminaDub 0.3.0 Beta 3
+# LuminaDub 0.3.0 Beta 4
+
+A verificação automática começa três segundos após abrir a interface; o aviso aparece no centro, à frente do aplicativo, sem depender do botão no topo.
 
 Avisos de atualização, instalação e erro agora usam uma janela própria no tema escuro do LuminaDub.
 

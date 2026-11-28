@@ -52,3 +52,5 @@ A execução em RunPod ainda não foi validada em hardware remoto. O aplicativo 
 - [x] Restringir respostas IPC à janela de atualização, com retorno seguro ao fechar.
 - [ ] Verificar download, instalação e erro nos testes de interface fonte e empacotada do GitHub.
 - [ ] Confirmar instalação da nova build no PC do usuário.
+
+- [x] Beta 4: abrir o aviso à frente do app e iniciar a verificação três segundos após a interface estar pronta.

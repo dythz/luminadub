@@ -30,7 +30,7 @@ function createUpdateDialog(parent,options){
   });
   child.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   child.webContents.on('will-navigate',event=>event.preventDefault());
-  child.once('ready-to-show',()=>{if(!child.isDestroyed())child.show();});
+  child.once('ready-to-show',()=>{if(!child.isDestroyed()){child.show();child.focus();}});
   child.loadURL(url).catch(()=>{if(!child.isDestroyed())child.close();});
   return {window:child,ready,result};
 }
