@@ -87,3 +87,6 @@ O player fechado interceptava cliques porque `.theater` sobrescrevia a classe `h
 - Limpeza ignora projetos ocupados e preserva entradas, vídeo final, referências e segmentos.
 - Monitor RunPod verifica endpoint fixo, rejeição de redirecionamento de credenciais, filtragem de campos e estimativa distinta de tarifa quando parado.
 - Geração real por GPU, instalação interativa e leitura de uma conta RunPod real permanecem pendentes.
+
+- Teste de mídia real com FFmpeg e áudio sintético: alterou apenas a segunda fala, manteve a primeira e o vídeo anterior intactos até aplicar. A remontagem gerou MP4 H.264/AAC de 4 segundos e 596.695 bytes; decodificação sem erro. Apenas a síntese de voz foi simulada neste teste.
+- A primeira execução do smoke test falhou porque a verificação seguinte começava antes do evento de fechamento do modal anterior; o teste agora aguarda esse evento.

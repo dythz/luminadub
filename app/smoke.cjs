@@ -29,13 +29,14 @@ async function smokeInterface(window,backend,setOrigin){
       if(document.getElementById('pauseQueue').textContent!=='Retomar fila'||document.getElementById('queuePauseNotice').hidden)throw new Error('Estado de pausa não foi exibido.');
       applyQueuePause({paused:false,active_paused:false});drawQueue();
       for(const id of ['voicePreview','editLesson','storageTools','podMonitor'])if(!document.getElementById(id))throw new Error('Ferramenta ausente: '+id);
+      async function closeTool(tool){const closed=new Promise(resolve=>tool.addEventListener('close',resolve,{once:true}));tool.close();await closed;}
       await openStudio('smoke');
       let tool=document.querySelector('.studio-dialog');
       if(!tool||tool.querySelector('textarea')?.value!=='Fala de teste')throw new Error('Editor de fala não abriu.');
-      tool.close();
+      await closeTool(tool);
       await openStorage();tool=document.querySelector('.studio-dialog');
-      if(!tool||!tool.textContent.includes('estimados'))throw new Error('Limpeza não mostrou a estimativa.');tool.close();
-      await openPodMonitor();tool=document.querySelector('.studio-dialog');if(!tool)throw new Error('Painel RunPod não abriu.');tool.close();
+      if(!tool||!tool.textContent.includes('estimados'))throw new Error('Limpeza não mostrou a estimativa.');await closeTool(tool);
+      await openPodMonitor();tool=document.querySelector('.studio-dialog');if(!tool)throw new Error('Painel RunPod não abriu.');await closeTool(tool);
       window.confirm=function(){throw new Error('Confirmação nativa inesperada.');};
       for(const action of [()=>removeLibraryFolder('Curso de teste'),()=>deleteDownload(allDownloads[0]),()=>cancelJobs(lastJobs,null,true)]){
         const pending=action();
