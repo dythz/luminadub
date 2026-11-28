@@ -70,3 +70,9 @@ O player fechado interceptava cliques porque `.theater` sobrescrevia a classe `h
 - O usuário mostrou o aviso real da beta 2 detectada na versão anterior; download e instalação ainda não confirmados.
 
 - Beta 4: Actions 46170750868 passou em Linux, 34 testes Windows, interface fonte e empacotada, incluindo as novas janelas de atualização. Release pública 0.3.0-beta.4 confirmada com Setup, Portable, servidor, update.json e hashes. A verificação automática inicia três segundos após a interface estar pronta; a janela modal recebe foco à frente do app. Instalação real pelo usuário permanece pendente.
+
+## Beta 0.3.0-beta.5 — pausa
+
+- Testes com worker CPU real verificam progresso parado, mesmo processo após retomar, próximos itens bloqueados, pausa persistente, tempo pausado fora do limite e cancelamento enquanto pausado.
+- Callbacks paralelos compartilham um único intervalo de pausa para não duplicar a contagem de tempo.
+- Smoke test ampliado para Pausar fila/Retomar fila e aviso de estado. Teste de pausa com inferência real na GPU permanece pendente.

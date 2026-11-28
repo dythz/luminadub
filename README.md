@@ -78,3 +78,7 @@ Na Fila, **Cancelar vídeo**, **Cancelar pasta** e **Cancelar toda a fila** inte
 Na Biblioteca, **Excluir pasta** e **Excluir módulo** removem os vídeos dublados, legendas, cópias organizadas e progresso correspondentes, após confirmação. Os arquivos originais e as cópias de entrada dos projetos são preservados. Uma pasta com trabalho ativo precisa ter a fila concluída ou cancelada antes da exclusão.
 
 Para o RunPod receber os controles novos, atualize também o servidor conforme `runpod/GUIA.md`; atualizar apenas o aplicativo Windows não modifica o Pod.
+
+### Pausar e retomar
+
+Na aba Fila, use **Pausar fila** e **Retomar fila**. A pausa é cooperativa: pode aguardar um ponto seguro da etapa atual. Enquanto isso, a interface mostra **Pausando…**; depois, **Fila pausada**. O processamento continua do ponto mantido em memória ao retomar, e os próximos vídeos aguardam. Os envios podem continuar. A escolha de manter a fila pausada fica salva no ambiente. Para disponibilizar os controles no modo RunPod, atualize também o servidor do Pod.

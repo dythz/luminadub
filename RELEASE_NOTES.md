@@ -1,4 +1,6 @@
-# LuminaDub 0.3.0 Beta 4
+# LuminaDub 0.3.0 Beta 5
+
+Pausar fila e Retomar fila: a dublagem aguarda um ponto seguro, preserva o processamento em memória e bloqueia os próximos vídeos. A interface distingue Pausando de Pausado. Os envios podem continuar; a pausa não conta no limite de processamento.
 
 A verificação automática começa três segundos após abrir a interface; o aviso aparece no centro, à frente do aplicativo, sem depender do botão no topo.
 

@@ -4,6 +4,7 @@ import logging
 import os
 import sys
 import time
+from queue_pause import PauseGate
 
 os.environ["HF_HUB_DISABLE_SYMLINKS"] = "1"
 
@@ -80,11 +81,13 @@ def _prefetch_project(project_id: str, config_overrides: dict) -> None:
         video_files = list((project_dir / "input").glob("*"))
         if not video_files:
             return
+        gate = PauseGate(config.PROJECTS_DIR, cancelled=project_dir / "cancelled.json")
         pipeline = DubbingPipeline(project_id=project_id, config=config)
         state = pipeline.state
         t0 = time.time()
         log.info(f"[OVERLAP] Adiantando o proximo video ({project_id}) enquanto a voz e gerada")
         for stage_name in _PREFETCH_STAGES:
+            gate.wait()
             if (project_dir / "cancelled.json").exists():
                 return
             if stage_name in state.completed_stages:
@@ -92,7 +95,7 @@ def _prefetch_project(project_id: str, config_overrides: dict) -> None:
             if stage_name == "separate" and not config.enable_vocal_separation:
                 continue
             state.mark_running(stage_name)
-            result = STAGE_FUNCTIONS[stage_name](project_dir, config, progress=lambda *a, **k: None)
+            result = STAGE_FUNCTIONS[stage_name](project_dir, config, progress=lambda *a, **k: gate.wait())
             if not result.success:
                 state.mark_error(stage_name, result.error or "erro")
                 log.warning(f"[OVERLAP] {stage_name} falhou no adiantamento ({result.error}); roda de novo na vez dele")
@@ -180,6 +183,8 @@ def run(project_id: str, session_id: str, config_overrides: dict, event_queue, p
             emit("error", {"message": "Nenhum video encontrado em input/"})
             return
 
+        gate = PauseGate(config.PROJECTS_DIR, emit=emit, cancelled=project_dir / "cancelled.json")
+        gate.wait()
         pipeline = DubbingPipeline(project_id=project_id, config=config)
         pipeline.setup_project(str(video_files[0]))
 
@@ -191,6 +196,7 @@ def run(project_id: str, session_id: str, config_overrides: dict, event_queue, p
 
         total_stages = len(stages_to_run)
         start_time = time.time()
+        pause_baseline = gate.paused_seconds
 
         if "synthesize" in stages_to_run:
             # Qwen carrega em segundo plano enquanto as primeiras etapas rodam.
@@ -203,6 +209,7 @@ def run(project_id: str, session_id: str, config_overrides: dict, event_queue, p
                 config._after_tts_load = lambda: _start_prefetch(prefetch_queue, project_id)
 
         for stage_name in stages_to_run:
+            gate.wait()
             display = _STAGE_NAMES.get(stage_name, stage_name)
             emit("stage_start", {
                 "stage": stage_name,
@@ -213,8 +220,9 @@ def run(project_id: str, session_id: str, config_overrides: dict, event_queue, p
             state.mark_running(stage_name)
 
             def _progress(frac, desc="", _stage=stage_name, _display=display):
+                gate.wait()
                 overall = _run_progress(state.completed_stages, stages_to_run, frac)
-                elapsed = time.time() - start_time
+                elapsed = time.time() - start_time - (gate.paused_seconds - pause_baseline)
                 eta = (elapsed / max(overall, 0.01)) * (1.0 - overall) if overall > 0.05 else 0
                 emit("progress", {
                     "frac": round(overall, 4),
@@ -283,7 +291,8 @@ def run(project_id: str, session_id: str, config_overrides: dict, event_queue, p
                 })
                 return
 
-        total_time = time.time() - start_time
+        gate.wait()
+        total_time = time.time() - start_time - (gate.paused_seconds - pause_baseline)
         output_dir = config.PROJECTS_DIR / project_id / "output"
         result_files = {}
         if output_dir.exists():

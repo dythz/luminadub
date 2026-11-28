@@ -15,3 +15,5 @@
 .management-dialog-actions button:focus-visible{outline:2px solid #7fb6ff;outline-offset:3px;}
 @media(hover:hover){.management-dialog-cancel:hover{background:#ffffff10;}.management-dialog-accept:hover{background:#8c4a3b;}}
 @media(max-width:480px){.management-dialog{padding:22px;}.management-dialog-actions button{flex:1;}}
+
+.queue-pause-button{margin-right:10px;color:#c5e4fc;border-color:#3e617e;background:#335b7b1c}.queue-pause-notice{margin:14px 0 6px;padding:14px 16px;border:1px solid #5f88a536;border-radius:12px;background:#29415824;color:#b9ccdc;font-size:13px;line-height:1.65}

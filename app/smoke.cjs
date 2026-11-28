@@ -3,7 +3,7 @@ const http=require('node:http');
 const fs=require('node:fs');
 const path=require('node:path');
 async function smokeInterface(window,backend,setOrigin){
-  const responses={'/api/jobs':{jobs:[]},'/api/downloads':{videos:[]},'/api/playback':{lessons:{}},'/api/config':{},'/api/warmup':{state:'ready',steps:[]},'/api/gpu':{}};
+  const responses={'/api/jobs':{jobs:[],pause:{paused:false,active_paused:false}},'/api/downloads':{videos:[]},'/api/playback':{lessons:{}},'/api/config':{},'/api/warmup':{state:'ready',steps:[]},'/api/gpu':{}};
   const server=http.createServer((request,response)=>{
     const url=new URL(request.url,'http://127.0.0.1');
     if(url.pathname in responses){response.setHeader('Content-Type','application/json');response.end(JSON.stringify(responses[url.pathname]));return;}
@@ -22,9 +22,12 @@ async function smokeInterface(window,backend,setOrigin){
       if(getComputedStyle(document.getElementById('playerSection')).display!=='none')throw new Error('O player fechado cobre a interface.');
       allDownloads=[{project_id:'smoke',filename:'Aula_dublado_pt.mp4',rel_path:'Curso de teste/Módulo/Aula.mp4',size_mb:1,modified:Date.now()/1000,url:'/api/file/smoke/output/aula.mp4',download_url:'/api/file/smoke/output/aula.mp4?download=1'}];
       lastJobs=[{id:1,project_id:'smoke',session_id:'smoke-session',filename:'Aula.mp4',rel_path:'Curso de teste/Módulo/Aula.mp4',status:'queued',progress:0}];
-      lastDownloadsKey='';drawDownloads();lastQueueKey='';drawQueue();
+      lastDownloadsKey='';drawDownloads();lastQueueKey='';applyQueuePause({paused:false,active_paused:false});drawQueue();
       const names=Array.from(document.querySelectorAll('button')).map(button=>button.textContent.trim());
-      for(const label of ['Excluir pasta','Cancelar pasta','Cancelar toda a fila','Atualizações'])if(!names.includes(label))throw new Error('Controle ausente: '+label);
+      for(const label of ['Excluir pasta','Cancelar pasta','Cancelar toda a fila','Pausar fila','Atualizações'])if(!names.includes(label))throw new Error('Controle ausente: '+label);
+      applyQueuePause({paused:true,active_paused:true});drawQueue();
+      if(document.getElementById('pauseQueue').textContent!=='Retomar fila'||document.getElementById('queuePauseNotice').hidden)throw new Error('Estado de pausa não foi exibido.');
+      applyQueuePause({paused:false,active_paused:false});drawQueue();
       window.confirm=function(){throw new Error('Confirmação nativa inesperada.');};
       for(const action of [()=>removeLibraryFolder('Curso de teste'),()=>deleteDownload(allDownloads[0]),()=>cancelJobs(lastJobs,null,true)]){
         const pending=action();

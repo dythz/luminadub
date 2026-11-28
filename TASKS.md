@@ -54,3 +54,11 @@ A execução em RunPod ainda não foi validada em hardware remoto. O aplicativo 
 - [ ] Confirmar instalação da nova build no PC do usuário.
 
 - [x] Beta 4: abrir o aviso à frente do app e iniciar a verificação três segundos após a interface estar pronta.
+
+## Beta 0.3.0-beta.5 — pausa
+
+- [x] Pausar e retomar a fila em pontos seguros, mantendo o worker e o progresso.
+- [x] Salvar a escolha de pausa no ambiente e impedir novos itens enquanto pausada.
+- [x] Excluir o tempo pausado do limite de execução e da estimativa do worker.
+- [x] Testar retomada, cancelamento pausado, persistência e callbacks paralelos.
+- [ ] Confirmar build e publicação da beta 5.

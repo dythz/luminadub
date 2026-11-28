@@ -313,7 +313,10 @@ from queue_cancel import CancellationSupport
 from library_cleanup import folder_parts, matches_folder, remove_outputs
 
 
-class JobQueue(CancellationSupport):
+from queue_pause import PauseSupport
+
+
+class JobQueue(CancellationSupport, PauseSupport):
     """FIFO queue that runs video pipelines in a single persistent worker
     process — kept alive across jobs so loaded models (Demucs/Whisper/Qwen3-TTS,
     see models/model_cache.py) stay warm in VRAM instead of reloading from
@@ -332,6 +335,7 @@ class JobQueue(CancellationSupport):
         self._cancel_root = CONFIG.PROJECTS_DIR
         self._emit_cancel = lambda *args: sse_send(*args)
         self._worker_stop_failed = False
+        self._init_pause()
         self._mp_ctx = mp.get_context("spawn")
         self._job_input_queue = self._mp_ctx.Queue()
         self._event_queue = self._mp_ctx.Queue()
@@ -384,7 +388,7 @@ class JobQueue(CancellationSupport):
 
     def _hint_next_job(self):
         """Tell the worker which video comes next (caller holds self._lock)."""
-        if self._queue:
+        if self._queue and not self._paused:
             nxt = self._queue[0]
             try:
                 self._prefetch_queue.put_nowait((nxt["project_id"], nxt["config_overrides"]))
@@ -412,17 +416,13 @@ class JobQueue(CancellationSupport):
                 "stage": "",
                 "started_at": None,
             }
-            if self._active is None:
-                self._active = job
-                job["status"] = "running"
-                job["started_at"] = time.time()
-                Thread(target=self._execute, args=(job,), daemon=True).start()
+            self._queue.append(job)
+            self._start_next_locked()
+            if self._active is job:
                 return 0
-            else:
-                self._queue.append(job)
-                if len(self._queue) == 1:
-                    self._hint_next_job()
-                return len(self._queue)
+            if len(self._queue) == 1:
+                self._hint_next_job()
+            return self._queue.index(job) + 1
 
     def update_job(self, session_id: str, progress: float, stage: str):
         with self._lock:
@@ -446,6 +446,7 @@ class JobQueue(CancellationSupport):
             with self._lock:
                 self._hint_next_job()
             job_start = time.time()
+            pause_started = None
 
             while True:
                 if job.get("cancel_requested"):
@@ -453,7 +454,7 @@ class JobQueue(CancellationSupport):
                     self._finish_cancel(job)
                     break
                 # Hard timeout — kill and replace the persistent worker, losing its warm cache
-                if time.time() - job_start > self.MAX_JOB_SECONDS:
+                if (pause_started if pause_started is not None else time.time()) - job_start > self.MAX_JOB_SECONDS:
                     logger.error(f"[WORKER] Job {job['id']} timed out, killing worker")
                     if self._worker_process is not None and self._worker_process.is_alive():
                         self._worker_process.terminate()
@@ -491,6 +492,21 @@ class JobQueue(CancellationSupport):
                     sse_send(sid, event, data)
                     continue
 
+                if event == "paused":
+                    with self._lock:
+                        job["paused"] = True
+                    if pause_started is None:
+                        pause_started = time.time()
+                    sse_send(sid, event, data)
+                    continue
+                if event == "resumed":
+                    with self._lock:
+                        job["paused"] = False
+                    if pause_started is not None:
+                        job_start += time.time() - pause_started
+                        pause_started = None
+                    sse_send(sid, event, data)
+                    continue
                 self.update_job(sid, data.get("frac", 0), data.get("desc", ""))
                 if event in TERMINAL_EVENTS:
                     with self._lock:
@@ -520,16 +536,7 @@ class JobQueue(CancellationSupport):
                     self._done = self._done[-1000:]
                 self._active = None
                 sse_queues.pop(job["session_id"], None)
-                if self._queue and not self._worker_stop_failed:
-                    next_job = self._queue.pop(0)
-                    self._active = next_job
-                    next_job["status"] = "running"
-                    next_job["started_at"] = time.time()
-                    sse_send(next_job["session_id"], "queue_start", {
-                        "position": 0,
-                        "message": "Seu video esta sendo processado",
-                    })
-                    Thread(target=self._execute, args=(next_job,), daemon=True).start()
+                self._start_next_locked()
 
     def get_position(self, session_id: str) -> dict:
         with self._lock:
@@ -806,7 +813,7 @@ def upload_chunk():
 @app.route("/api/jobs")
 def list_jobs():
     """List all queue jobs (active, queued, recent done)."""
-    return jsonify({"jobs": job_queue.get_all_jobs()})
+    return jsonify({"jobs": job_queue.get_all_jobs(), "pause": job_queue.pause_state()})
 
 
 @app.route("/api/warmup")
@@ -1026,6 +1033,18 @@ def delete_download(project_id):
     if not (CONFIG.PROJECTS_DIR / project_id / "output").exists():
         return jsonify({"error": "Not found"}), 404
     return _delete_library_projects([project_id])
+
+
+@app.route("/api/queue/pause", methods=["POST"])
+def pause_queue():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or type(data.get("paused")) is not bool:
+        return jsonify({"error": "Informe paused como true ou false"}), 400
+    try:
+        return jsonify({"pause": job_queue.set_paused(data["paused"])})
+    except OSError:
+        logger.exception("Não foi possível salvar a pausa da fila")
+        return jsonify({"error": "Não foi possível salvar a pausa. Tente novamente."}), 500
 
 
 @app.route("/api/queue/cancel", methods=["POST"])

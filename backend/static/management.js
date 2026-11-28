@@ -61,6 +61,11 @@ function managementButton(label,action){
 var queueCardBeforeManagement=jobCard;
 jobCard=function(job){
     var card=queueCardBeforeManagement(job);
+    if(job.status==='running'&&queuePauseState&&queuePauseState.paused){
+        card.classList.remove('live');card.querySelector('.card-sub').textContent=job.paused?'Pausado':(job.stage||'Processando')+' · Pausando…';
+        var icon=card.querySelector('.material-symbols-outlined');icon.classList.remove('animate-spin');icon.textContent='pause';
+    }
+
     if(['queued','running'].includes(job.status)){
         var button=managementButton(job.cancel_requested?'Cancelando…':'Cancelar vídeo',function(){cancelJobs([job])});button.disabled=!!job.cancel_requested;card.append(button);
     }
@@ -69,12 +74,41 @@ jobCard=function(job){
 var folderQueueBeforeManagement=folderCard;
 folderCard=function(root,items){
     var card=folderQueueBeforeManagement(root,items),pending=items.filter(function(it){return ['queued','running','upload'].includes(it.state)});
+    if(pending.length&&queuePauseState&&queuePauseState.paused){card.classList.remove('live');card.querySelector('.card-sub').textContent=items.some(function(it){return it.job&&it.job.status==='running'&&!it.job.paused})?'Pausando…':'Fila pausada';}
     if(pending.length)card.append(managementButton('Cancelar pasta',function(){cancelJobs(items.filter(function(it){return !!it.job}).map(function(it){return it.job}),root)}));
     var rows=card.querySelectorAll('.lesson-row');
     rows.forEach(function(row,index){var it=items[index];if(it&&it.job&&['running','queued'].includes(it.state)){
         var button=managementButton(it.job.cancel_requested?'Cancelando…':'Cancelar',function(){cancelJobs([it.job])});button.disabled=!!it.job.cancel_requested;row.append(button);
+        if(queuePauseState&&queuePauseState.paused){var icon=row.querySelector('.material-symbols-outlined');icon.classList.remove('animate-spin');icon.textContent='pause';}
     }});
     return card;
+};
+var queuePauseState=null;
+function applyQueuePause(state){
+    if(!state||typeof state.paused!=='boolean')return;
+    if(JSON.stringify(state)!==JSON.stringify(queuePauseState))lastQueueKey='';
+    queuePauseState=state;
+}
+async function toggleQueuePause(){
+    var button=document.getElementById('pauseQueue');button.disabled=true;
+    try{
+        var response=await fetch('/api/queue/pause',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paused:!queuePauseState.paused})});
+        var data=await response.json();if(!response.ok)throw new Error(data.error||'Não foi possível alterar a pausa.');
+        applyQueuePause(data.pause);lastQueueKey='';drawQueue();renderQueue();
+        toast(data.pause.paused?'Pausa solicitada':'Fila retomada','info');
+    }catch(error){toast(error.message,'err')}finally{button.disabled=false;}
+}
+var islandBeforePause=updateIsland;
+updateIsland=function(jobs){
+    islandBeforePause(jobs);
+    if(!queuePauseState||!queuePauseState.paused)return;
+    var waiting=jobs.some(function(j){return j.status==='running'&&!j.paused});
+    var text=waiting?'Pausando…':'Fila pausada';
+    document.getElementById('heroStatus').textContent=text;
+    document.getElementById('islandStage').textContent=text;
+    document.getElementById('eq').classList.add('hidden');
+    document.getElementById('progressBar').classList.remove('progress-active');
+    setHeaderStatus(text,'#a8bbc9','rgba(120,145,160,.1)');
 };
 var drawQueueBeforeManagement=drawQueue;
 drawQueue=function(){
@@ -82,6 +116,20 @@ drawQueue=function(){
     var button=document.getElementById('cancelAllJobs');
     if(!button){button=managementButton('Cancelar toda a fila',function(){cancelJobs(lastJobs,null,true)});button.id='cancelAllJobs';document.getElementById('queueList').before(button);}
     button.hidden=!uploadControl&&!lastJobs.some(function(j){return ['queued','running'].includes(j.status)});
+    var pause=document.getElementById('pauseQueue'),notice=document.getElementById('queuePauseNotice');
+    if(!pause){
+        pause=managementButton('Pausar fila',toggleQueuePause);pause.id='pauseQueue';pause.classList.add('queue-pause-button');button.before(pause);
+        notice=document.createElement('p');notice.id='queuePauseNotice';notice.className='queue-pause-notice';notice.setAttribute('role','status');button.after(notice);
+    }
+    pause.hidden=!queuePauseState||(!queuePauseState.paused&&!lastJobs.some(function(j){return ['queued','running'].includes(j.status)}));
+    pause.textContent=queuePauseState&&queuePauseState.paused?'Retomar fila':'Pausar fila';
+    pause.setAttribute('aria-pressed',String(!!(queuePauseState&&queuePauseState.paused)));
+    notice.hidden=!queuePauseState||!queuePauseState.paused;
+    if(!notice.hidden){
+        var waiting=lastJobs.some(function(j){return j.status==='running'&&!j.paused});
+        notice.textContent=waiting?'Pausando… aguardando o processamento chegar a um ponto seguro. Os próximos vídeos ficam na fila.':'Fila pausada. Retome quando quiser continuar. Seus envios podem continuar enquanto a dublagem aguarda.';
+    }
+
 };
 async function releasePlayer(ids){
     if(!ids.includes(currentPid))return;

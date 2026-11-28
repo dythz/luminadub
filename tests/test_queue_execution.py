@@ -12,6 +12,7 @@ from threading import Lock, Thread
 from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from queue_cancel import CancellationSupport
+from queue_pause import PauseSupport, PauseGate
 
 
 def cpu_worker(inputs, events, hints):
@@ -33,7 +34,7 @@ class QueueExecutionTests(unittest.TestCase):
             published, events = [], []
             source = ast.parse((Path(__file__).resolve().parents[1] / "backend/server.py").read_text(encoding="utf-8"))
             queue_node = next(node for node in source.body if isinstance(node, ast.ClassDef) and node.name == "JobQueue")
-            namespace = dict(CancellationSupport=CancellationSupport, Lock=Lock, Thread=Thread, mp=mp, time=time,
+            namespace = dict(CancellationSupport=CancellationSupport, PauseSupport=PauseSupport, Lock=Lock, Thread=Thread, mp=mp, time=time,
                              logger=logging.getLogger("queue-test"), CONFIG=SimpleNamespace(PROJECTS_DIR=root),
                              _project_meta=lambda pid: {}, sse_send=lambda *event: events.append(event),
                              _publish_to_library=published.append, sse_queues={}, TERMINAL_EVENTS=("done", "error", "cancelled", "stage_error"))

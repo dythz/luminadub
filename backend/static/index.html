@@ -1443,6 +1443,7 @@ function folderCard(root,items){
 }
 function renderQueue(){
     fetch('/api/jobs').then(function(r){return r.json()}).then(function(data){
+        if(typeof applyQueuePause==='function')applyQueuePause(data.pause);
         lastJobs=(data.jobs||[]).map(function(j){j.progress=Math.max(0,Math.min(1,j.progress||0));return j});
         lastJobs.forEach(function(j){if(j.status==='done'){if(j.result==='cancelled')sessionCancelled(j.session_id);else sessionFinished(j.session_id,j.project_id,j.result==='ok',j.error)}});
         drawQueue();
