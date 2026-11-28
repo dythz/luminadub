@@ -58,6 +58,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(levelna
 logger = logging.getLogger("server")
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
+from remote_auth import configure_remote
+configure_remote(app, os.environ)
 if os.environ.get("DUB_DESKTOP") == "1":
     _DESKTOP_ORIGIN = "http://127.0.0.1:" + os.environ.get("DUB_PORT", "5000")
     CORS(app, origins=[_DESKTOP_ORIGIN])
@@ -70,7 +72,7 @@ if os.environ.get("DUB_DESKTOP") == "1":
             return jsonify({"error": "Invalid origin"}), 403
         if request.headers.get("Sec-Fetch-Site") == "cross-site":
             return jsonify({"error": "Cross-site access is disabled"}), 403
-else:
+elif os.environ.get("DUB_REMOTE") != "1":
     CORS(app)
 app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024 * 1024  # 10GB upload limit
 
@@ -1292,6 +1294,7 @@ def delete_voice(voice_id):
 def get_config():
     """Return current configuration defaults."""
     return jsonify({
+        "processing_mode": "runpod" if os.environ.get("DUB_REMOTE") == "1" else "local",
         "words_per_cue": CONFIG.WORDS_PER_CUE,
         "max_words_per_cue": CONFIG.MAX_WORDS_PER_CUE,
         "max_chars_per_cue": CONFIG.MAX_CHARS_PER_CUE,

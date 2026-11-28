@@ -7,6 +7,12 @@ contextBridge.exposeInMainWorld('luminadub', Object.freeze({
   openApp:() => ipcRenderer.invoke('setup:open-app'),
   createShortcut:() => ipcRenderer.invoke('setup:shortcut'),
   openLogs:() => ipcRenderer.invoke('setup:logs'),
+  openConnectionSettings:() => ipcRenderer.invoke('connection:settings'),
+  getConnection:() => ipcRenderer.invoke('connection:get'),
+  connectRemote:value => ipcRenderer.invoke('connection:connect', value),
+  reconnectRemote:() => ipcRenderer.invoke('connection:reconnect'),
+  useLocal:() => ipcRenderer.invoke('connection:local'),
+  openRemoteGuide:() => ipcRenderer.invoke('connection:guide'),
   minimize:() => ipcRenderer.send('window:minimize'),
   close:() => ipcRenderer.send('window:close'),
   onProgress:listener => {

@@ -1,6 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const bridge = window.luminadub;
+document.getElementById('use-cloud').addEventListener('click',()=>bridge?.openConnectionSettings());
 let selectedRoot = '';
 let state = 'checking';
 let busy = false;
@@ -43,6 +44,7 @@ function onProgress(update) {
     state = 'installing';
     $('step-list').hidden = false; $('progress-area').hidden = false; $('error-area').hidden = true;
     $('primary-action').disabled = true; $('choose-folder').disabled = true;
+    $('use-cloud').disabled = true;
     $('action-label').textContent = 'Preparando seu ambiente…';
     const percent = Math.max(0, Math.min(100, Number(update.percent) || 0));
     $('percent').textContent = `${percent}%`;
@@ -57,12 +59,14 @@ function onProgress(update) {
     $('progress-area').hidden = true; $('step-list').hidden = true; $('error-area').hidden = true;
     $('complete-area').hidden = false; $('shortcut-option').hidden = false;
     $('primary-action').disabled = false; $('choose-folder').disabled = false;
+    $('use-cloud').disabled = false;
     $('action-label').textContent = 'Abrir o LuminaDub';
     $('install-note').textContent = 'Na próxima abertura, você já entra direto no aplicativo.';
   } else if (update.state === 'error') {
     state = update.phase === 'startup' ? 'open-error' : 'error';
     $('error-area').hidden = false; $('error-message').textContent = update.message || 'Não foi possível concluir esta etapa.';
     $('primary-action').disabled = !canInstall; $('choose-folder').disabled = false;
+    $('use-cloud').disabled = false;
     $('action-label').textContent = state === 'open-error' ? 'Abrir novamente' : 'Tentar novamente';
     $('progress-area').hidden = true;
   }

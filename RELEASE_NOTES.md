@@ -1,4 +1,4 @@
-# LuminaDub 0.1.0 Beta
+# LuminaDub 0.2.0 Beta
 
 Dublagem local do inglês para português do Brasil com a voz do narrador.
 
@@ -13,3 +13,11 @@ Dublagem local do inglês para português do Brasil com a voz do narrador.
 Baixe `LuminaDub-Setup.exe` para instalar. O Portable extrai o aplicativo ao abrir; o Setup é recomendado para aberturas recorrentes. O ambiente e os modelos são baixados na primeira execução.
 
 Beta: traduções técnicas e a voz podem precisar de revisão. A primeira preparação exige internet e pelo menos 15 GB livres no disco selecionado. Cursos longos podem exigir mais espaço. Confira os hashes em `SHA256SUMS.txt`.
+
+## Conexão RunPod (experimental)
+
+O app permite escolher Este PC ou RunPod, testar a URL HTTPS e autenticar o servidor com token próprio do LuminaDub. Credenciais salvas usam a proteção do Windows. O modo remoto não exige baixar os modelos no PC.
+
+O pacote `LuminaDub-Server.zip` contém o servidor sem modelos e sem dados de usuários. Prepare um Pod seguindo [runpod/GUIA.md](https://github.com/dythz/luminadub/blob/main/runpod/GUIA.md).
+
+Esta versão não cria, aluga ou desliga Pods. Fechar o aplicativo não encerra a cobrança. A conexão e a autenticação foram testadas com testes automatizados; a execução em uma GPU alugada ainda depende da configuração do Pod do usuário.

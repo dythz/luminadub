@@ -1,0 +1,61 @@
+# Conectar o LuminaDub ao RunPod
+
+O aplicativo continua no Windows. A GPU e os arquivos de processamento ficam no seu Pod. Esta integração usa um Pod por hora e um token próprio do LuminaDub; não precisa da chave de administração da sua conta RunPod.
+
+## 1. Preparar sua conta e escolher o Pod
+
+Crie sua conta no [RunPod](https://console.runpod.io/). Confira o preço exibido no console antes de alugar. O LuminaDub não cria Pods, não compra créditos e não desliga o aluguel automaticamente.
+
+Para o primeiro teste, escolha **uma GPU NVIDIA com 24 GB ou mais de VRAM**, um template PyTorch com Python 3.10–3.12 e CUDA compatível com PyTorch 2.7.1/cu128. O aplicativo ajusta o perfil de processamento à GPU detectada. A integração ainda precisa de validação numa GPU alugada; não há garantia de um tempo específico por aula.
+
+Configure um **Network Volume** montado em `/workspace` para manter modelos, ambiente e vídeos ao trocar ou recriar o Pod. Reserve espaço para o ambiente e os vídeos; 60 GB é um ponto de partida, não um limite automático. Armazenamento também pode ser cobrado.
+
+Em **Expose HTTP Ports**, adicione `5000`. Use a URL HTTPS do serviço, no formato `https://ID-5000.proxy.runpod.net`.
+
+## 2. Iniciar o servidor
+
+No terminal do Pod, prepare as ferramentas do template se necessário:
+
+```bash
+apt-get update
+apt-get install -y git ffmpeg libsndfile1 python3-venv build-essential
+```
+
+Baixe o código público e inicie:
+
+```bash
+git clone https://github.com/dythz/luminadub.git /workspace/luminadub-source
+bash /workspace/luminadub-source/runpod/start.sh
+```
+
+O script baixa o pacote oficial `LuminaDub-Server.zip`, verifica seu SHA-256, cria o ambiente isolado em `/workspace/luminadub/runtime` e instala as bibliotecas. Os modelos são baixados na primeira utilização e reutilizados a partir do volume.
+
+Se o pacote ainda não estiver disponível, aguarde o [build do GitHub](https://github.com/dythz/luminadub/actions). Não é necessário instalar Electron no Pod.
+
+O token fica em `/workspace/luminadub/connection-token.txt`. Abra esse arquivo no terminal ou gerenciador de arquivos do seu Pod e copie o conteúdo diretamente para o aplicativo. **Não coloque o token em links, issues ou no repositório.** Mantenha o terminal do servidor ativo, ou use uma sessão `tmux` configurada no seu template.
+
+## 3. Conectar pelo Windows
+
+1. No LuminaDub, clique em **Este PC ▾** e escolha a conexão RunPod. Na primeira preparação, use **Usar uma GPU no RunPod**.
+2. Cole a URL HTTPS da porta 5000 e o token do arquivo criado no Pod.
+3. Clique em **Testar e conectar ao RunPod**. O programa confere a identidade e a autenticação do servidor antes de abrir a interface.
+4. Importe os vídeos ou a pasta do curso. Os arquivos serão enviados ao seu Pod por HTTPS, processados na GPU remota e organizados na biblioteca do Pod.
+5. Baixe os vídeos ou o ZIP do curso para guardá-los no PC. O progresso do curso permanece no volume do Pod.
+
+Se marcar **Lembrar conexão**, o token é protegido pelo armazenamento seguro do Windows. Ele não é inserido na página nem em URLs. Trocar para **Este PC** reutiliza seu ambiente local; conclua uma fila local antes de mudar de modo.
+
+## 4. Reabrir e encerrar
+
+Nas próximas sessões, ligue um Pod com o mesmo volume e execute o script novamente. Se o ID do Pod mudar, atualize a URL no aplicativo. O token e os modelos são reutilizados se o volume permanecer disponível.
+
+**Fechar o LuminaDub não interrompe a cobrança do RunPod.** Acompanhe o Pod no console, baixe o que precisa e use os controles do RunPod para encerrar o uso. Confira as condições de cobrança de GPU e armazenamento antes de parar ou excluir recursos.
+
+## Diagnóstico
+
+- **Token inválido:** confira o arquivo `connection-token.txt`; não use a API key da conta RunPod.
+- **Não conecta:** confira se o Pod está ligado, se o script terminou a instalação e se a porta HTTP 5000 está exposta.
+- **Modelos carregando:** a primeira execução baixa vários GB. A interface pode abrir antes do fim do carregamento.
+- **Pod novo:** o domínio muda com o ID. Aponte o app para o serviço do novo Pod.
+- **Terminal fechou:** retome a sessão do servidor; o aplicativo não instala nem controla o Pod por conta própria.
+
+Referências oficiais: [portas HTTP](https://docs.runpod.io/pods/configuration/expose-ports), [volumes persistentes](https://docs.runpod.io/storage/network-volumes).

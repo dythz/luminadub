@@ -1,5 +1,6 @@
 'use strict';
-const {app, BrowserWindow, ipcMain, dialog, shell} = require('electron');
+const {app, BrowserWindow, ipcMain, dialog, shell, safeStorage} = require('electron');
+const {validateRemote, probeRemote, remoteHeaders} = require('./remote.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
@@ -17,10 +18,15 @@ let installer;
 let opening = false;
 let stopping = false;
 let lastProgress = null;
+let remoteConnection = null;
+let localOrigin = null;
 const backend = app.isPackaged ? path.join(process.resourcesPath, 'backend') : path.join(__dirname, '..', 'backend');
 const installerPath = path.join(__dirname, 'installer.html');
 const installerUrl = pathToFileURL(installerPath).href;
 const bootUrl = pathToFileURL(path.join(__dirname, 'boot.html')).href;
+const connectionPath = path.join(app.getPath('userData'), 'runpod-connection.json');
+const connectionPage = path.join(__dirname, 'connection.html');
+const connectionUrl = pathToFileURL(connectionPage).href;
 const settingsPath = path.join(app.getPath('userData'), 'environment-location.json');
 
 app.commandLine.appendSwitch('disable-http-cache');
@@ -33,6 +39,46 @@ else {
 function trusted(event) {
   if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || event.senderFrame.url !== installerUrl) {
     throw new Error('Esta operação só está disponível na tela de instalação.');
+  }
+}
+function trustedConnection(event) {
+  if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame || event.senderFrame.url !== connectionUrl) throw new Error('Abra a tela de conexão para alterar o processamento.');
+}
+function trustedSettings(event) {
+  if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame) throw new Error('Janela inválida.');
+  const url=event.senderFrame.url;
+  if (![installerUrl,connectionUrl].includes(url) && new URL(url).origin !== localOrigin && new URL(url).origin !== remoteConnection?.origin) throw new Error('Origem inválida.');
+}
+function savedRemote() {
+  const saved=readJson(connectionPath);
+  if (!saved?.encryptedToken || !safeStorage.isEncryptionAvailable()) return null;
+  try {return validateRemote({url:saved.url,token:safeStorage.decryptString(Buffer.from(saved.encryptedToken,'base64'))});} catch {return null;}
+}
+async function showConnections() {
+  window.setResizable(true); window.setSize(1060,780);
+  await window.loadFile(connectionPage);
+}
+async function openRemote(input, remember=false) {
+  if (installer.running || opening) throw new Error('Aguarde a operação atual terminar.');
+  const connection=validateRemote(input);
+  if (remember && !safeStorage.isEncryptionAvailable()) throw new Error('A proteção de credenciais do Windows não está disponível. Desmarque “Lembrar conexão” para usar somente nesta sessão.');
+  await probeRemote(connection);
+  if (backendProcess && localOrigin) {
+    const response=await fetch(localOrigin+'/api/jobs',{signal:AbortSignal.timeout(5000)});
+    if (!response.ok) throw new Error('Não foi possível conferir sua fila local. Tente novamente.');
+    const jobs=(await response.json()).jobs||[];
+    if (jobs.some(job=>['queued','running'].includes(job.status))) throw new Error('Conclua a fila local antes de trocar o processamento.');
+  }
+  await stopBackend(); localOrigin=null;
+  remoteConnection=connection;
+  try {
+    window.setResizable(true); window.setSize(1340,900); window.setTitle('LuminaDub — RunPod');
+    await window.loadURL(connection.origin);
+    if (remember) writeJsonAtomic(connectionPath,{mode:'runpod',url:connection.origin,encryptedToken:safeStorage.encryptString(connection.token).toString('base64')});
+  } catch {
+    remoteConnection=null;
+    await showConnections();
+    throw new Error('O serviço respondeu, mas a interface não abriu. Confira o servidor no Pod.');
   }
 }
 function progress(value) {
@@ -62,13 +108,16 @@ async function start() {
     webPreferences:{preload:path.join(__dirname, 'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true}});
   window.removeMenu();
   window.once('ready-to-show', () => window.show());
+  window.webContents.session.webRequest.onBeforeSendHeaders((details, callback) => {
+    callback({requestHeaders:remoteHeaders(details.url,details.requestHeaders,remoteConnection)});
+  });
   window.webContents.setWindowOpenHandler(({url}) => {
     if (url.startsWith('https://github.com/dythz/luminadub')) shell.openExternal(url);
     return {action:'deny'};
   });
   window.webContents.on('will-navigate', (event, url) => {
     const current = window.webContents.getURL();
-    if (url !== installerUrl && url !== bootUrl && !(current.startsWith('http://127.0.0.1:') && new URL(url).origin === new URL(current).origin)) event.preventDefault();
+    if (![installerUrl,bootUrl,connectionUrl].includes(url) && !(current.startsWith('http://127.0.0.1:') && new URL(url).origin === new URL(current).origin) && new URL(url).origin !== remoteConnection?.origin) event.preventDefault();
   });
   installer = new Installer(backend, progress);
   registerIpc();
@@ -82,11 +131,19 @@ async function start() {
     await window.loadFile(installerPath);
     const valid = await window.webContents.executeJavaScript('Boolean(document.querySelector("h1") && document.querySelector("#choose-folder") && document.querySelector("#primary-action") && window.luminadub)');
     if (!valid) throw new Error('A interface do instalador não passou pela verificação.');
+    await window.loadFile(connectionPage);
+    const remoteValid=await window.webContents.executeJavaScript('Boolean(document.querySelector("#remote-url") && document.querySelector("#remote-token") && window.luminadub.connectRemote)');
+    if (!remoteValid) throw new Error('A interface de conexão não passou pela verificação.');
     await window.loadFile(path.join(backend, 'static', 'index.html'));
     const playerHidden = await window.webContents.executeJavaScript('getComputedStyle(document.getElementById("playerSection")).display === "none"');
     if (!playerHidden) throw new Error('O player fechado está cobrindo os controles da interface.');
     console.log('LuminaDub installer smoke test OK');
     app.exit(0);
+  }
+  else if (readJson(connectionPath)?.mode === 'runpod') {
+    const saved=savedRemote();
+    try {if (!saved) throw new Error('Conexão não encontrada.');await openRemote({url:saved.origin,token:saved.token});}
+    catch {await showConnections();}
   }
   else if (inspectInstallation(activeRoot, requirementsHash(backend)).ready) {
     try { await openBackend(); } catch { /* installer screen already displays the recoverable startup error */ }
@@ -95,6 +152,22 @@ async function start() {
 }
 
 function registerIpc() {
+  ipcMain.handle('connection:settings',async event=>{trustedSettings(event);await showConnections();return {ok:true};});
+  ipcMain.handle('connection:get',event=>{trustedConnection(event);const saved=readJson(connectionPath);return {url:saved?.url||'',saved:!!savedRemote()};});
+  ipcMain.handle('connection:connect',async(event,input)=>{trustedConnection(event);try{await openRemote(input,input?.remember===true);if(input?.remember!==true){const saved=readJson(connectionPath);if(saved)writeJsonAtomic(connectionPath,{...saved,mode:'local'});}return {ok:true};}catch(error){return {ok:false,error:error.message};}});
+  ipcMain.handle('connection:reconnect',async event=>{trustedConnection(event);try{const saved=savedRemote();if(!saved)throw new Error('Conexão salva indisponível. Informe o token novamente.');await openRemote({url:saved.origin,token:saved.token});return {ok:true};}catch(error){return {ok:false,error:error.message};}});
+  ipcMain.handle('connection:local',async event=>{
+    trustedConnection(event);
+    remoteConnection=null;
+    const saved=readJson(connectionPath);if(saved)writeJsonAtomic(connectionPath,{...saved,mode:'local'});
+    try {
+      if(backendProcess&&localOrigin){window.setSize(1340,900);await window.loadURL(localOrigin);}
+      else if(inspectInstallation(activeRoot,requirementsHash(backend)).ready)await openBackend();
+      else await window.loadFile(installerPath);
+      return {ok:true};
+    }catch(error){return {ok:false,error:error.message};}
+  });
+  ipcMain.handle('connection:guide',event=>{trustedConnection(event);return shell.openExternal('https://github.com/dythz/luminadub/blob/main/runpod/GUIA.md');});
   ipcMain.handle('setup:get', async event => {
     trusted(event);
     return {root:activeRoot,system:await inspectSystem(activeRoot),steps:STEPS,progress:lastProgress,ready:inspectInstallation(activeRoot,requirementsHash(backend)).ready};
@@ -164,8 +237,10 @@ async function openBackend() {
     backendProcess.stdout.pipe(log, {end:false});
     backendProcess.stderr.pipe(log, {end:false});
     backendProcess.once('error', value => { error = value; });
+    const runningBackend = backendProcess;
     backendProcess.once('close', code => {
       log.end();
+      if (backendProcess !== runningBackend) return;
       backendProcess = null;
       if (!stopping && !opening) {
         progress({state:'error',phase:'startup',message:`O motor de dublagem encerrou (código ${code}). Seus vídeos continuam salvos. Consulte os registros e tente abrir de novo.`});
@@ -173,6 +248,7 @@ async function openBackend() {
       }
     });
     const url = `http://127.0.0.1:${port}`;
+    localOrigin = url;
     const deadline = Date.now() + 180000;
     while (!await health(`${url}/api/config`)) {
       if (error) throw error;

@@ -30,7 +30,8 @@ async function updateRelease() {
   const label = document.getElementById('release-label');
   const status = document.getElementById('release-status');
   try {
-    const response = await fetch('https://api.github.com/repos/dythz/luminadub/releases/tags/v0.1.0-beta.1', {signal:AbortSignal.timeout(7000)});
+    let response = await fetch('https://api.github.com/repos/dythz/luminadub/releases/tags/v0.2.0-beta.1', {signal:AbortSignal.timeout(7000)});
+    if (response.status === 404) response = await fetch('https://api.github.com/repos/dythz/luminadub/releases/tags/v0.1.0-beta.1', {signal:AbortSignal.timeout(7000)});
     if (response.status === 404) {
       label.textContent = 'Acompanhar o lançamento';
       document.getElementById('release-link').href = 'https://github.com/dythz/luminadub';
@@ -45,7 +46,7 @@ async function updateRelease() {
     if (url.origin !== 'https://github.com' || !url.pathname.startsWith('/dythz/luminadub/releases/download/')) return;
     document.getElementById('release-link').href = url.href;
     label.textContent = 'Baixar para Windows';
-    status.textContent = `${release.tag_name} · ${Math.round(asset.size / 1024 / 1024)} MB · O ambiente de IA é baixado na primeira abertura.`;
+    status.textContent = `${release.tag_name} · ${Math.round(asset.size / 1024 / 1024)} MB · Modo local: ambiente de IA baixado na primeira abertura. RunPod: configuração separada.`;
   } catch { /* The GitHub link remains useful when the API is offline or rate limited. */ }
 }
 updateRelease();

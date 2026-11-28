@@ -94,3 +94,16 @@ document.getElementById('resultVideo').addEventListener('ended',function(){
 });
 window.addEventListener('pagehide',saveCurrentPlayback);
 readPlayback().then(function(){lastDownloadsKey='';drawDownloads()});
+
+var processingButton=document.getElementById('processingSettings');
+if(window.luminadub&&window.luminadub.openConnectionSettings){
+    processingButton.onclick=function(){window.luminadub.openConnectionSettings().catch(function(){toast('Não foi possível abrir as conexões.','err')})};
+}else processingButton.hidden=true;
+fetch('/api/config').then(function(r){return r.json()}).then(function(config){
+    if(config.processing_mode==='runpod'){
+        processingButton.textContent='RunPod ▾';
+        var notice=document.createElement('div');notice.className='cloud-notice';
+        notice.textContent='RunPod conectado · Seus vídeos e progresso ficam no Pod. Baixe os resultados para guardar no PC. Fechar o app não desliga o Pod.';
+        document.getElementById('views').before(notice);
+    }
+}).catch(function(){});

@@ -24,3 +24,5 @@ progress::-webkit-progress-bar{background:#26303c;}progress::-webkit-progress-va
 @media(max-width:900px){.theater{grid-template-columns:235px minmax(0,1fr);gap:14px;padding:14px;}.video-wrapper video{max-height:62vh;}}
 @media(max-width:660px){.theater{display:flex;flex-direction:column;align-items:stretch;overflow-y:auto;padding:12px;gap:12px;}.theater.hidden{display:none;}.course-curriculum{order:2;min-height:230px;max-height:45vh;flex-shrink:0;}.theater-panel{order:1;flex-shrink:0;max-height:none;}.curriculum-head{padding:14px;}.curriculum-back{margin-bottom:8px;}}
 @media(prefers-reduced-motion:reduce){.theater-panel{transition:none;transform:none;}}
+
+.cloud-notice{position:relative;z-index:1;flex-shrink:0;padding:10px 20px;background:#182b3b;border-bottom:1px solid #416582;color:#bad9f0;text-align:center;font-size:11px;line-height:1.5;}

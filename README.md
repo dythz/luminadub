@@ -1,90 +1,57 @@
 # LuminaDub
 
-Dublagem de vídeos do inglês para o português do Brasil com a voz do narrador, no seu computador.
+Dublagem do inglês para português do Brasil com a voz do narrador. Aplicativo Windows com fila, biblioteca de cursos, player e legendas.
 
-**Em desenvolvimento.** A interface e o instalador estão implementados no código. O executável ainda precisa ser compilado e validado em uma instalação limpa. Não há release pública confirmada.
+- [Site oficial](https://dythz.github.io/luminadub/)
+- [Downloads](https://github.com/dythz/luminadub/releases)
+- [Configurar RunPod](runpod/GUIA.md)
+- [Resultados dos testes](TEST_RESULTS.md)
 
-## O aplicativo
+## Este PC
 
-- Interface de dublagem, fila, biblioteca e player reaproveitada do motor original.
-- Instalador visual que prepara Python 3.11 portátil, PyTorch CUDA 12.6, bibliotecas, FFmpeg e Qwen3-TTS.
-- Pasta do ambiente escolhida por você: `C:\LuminaDub`, `D:\LuminaDub`, `G:\Meus programas\LuminaDub` ou outro disco local.
-- Python, dependências, downloads, modelos, arquivos temporários, caches, registros e vídeos dentro dessa pasta.
-- Etapas concluídas reaproveitadas ao tentar novamente; downloads do modelo retomados pelo Hugging Face.
-- Ao abrir novamente, o app inicia o motor local e mostra o carregamento dos modelos.
-- Ao fechar, os processos do motor e do instalador iniciados pelo aplicativo são encerrados.
+O instalador prepara Python 3.11, PyTorch CUDA, FFmpeg e o modelo de voz. Escolha a pasta do ambiente em qualquer disco local. Python, modelos, caches e vídeos ficam nela; apenas pequenas preferências ficam no perfil do Windows.
 
-Um pequeno arquivo de preferências no perfil do Windows guarda o caminho do ambiente. A instalação pesada não fica presa ao disco C. A pasta do aplicativo e a pasta do ambiente podem ser diferentes.
+Windows 10/11 x64, NVIDIA com 12 GB de VRAM recomendada e pelo menos 15 GB livres para começar. Vídeos e modelos adicionais precisam de mais espaço. A primeira preparação exige internet. Nas próximas aberturas o ambiente é reutilizado.
 
-## Requisitos
+Transcrição com Faster-Whisper large-v3-turbo, voz com Faster-Qwen3-TTS, tradução com Opus-MT e separação com Demucs.
 
-Windows 10/11, x64. NVIDIA com 12 GB de VRAM é a configuração recomendada. Sem NVIDIA, o perfil de CPU é mais lento. Pelo menos 15 GB livres no destino; mais espaço será necessário para os vídeos e modelos baixados depois. Internet durante a instalação e na primeira utilização de modelos ainda não armazenados.
+## RunPod — experimental
 
-Os pesos de Whisper, Demucs e tradução são baixados quando necessários. O instalador prepara antecipadamente o modelo de voz. O desempenho depende do hardware, do conteúdo e da duração do vídeo.
+Em **Este PC ▾**, abra as conexões e informe a URL HTTPS do Pod e o token do servidor LuminaDub. Também é possível escolher RunPod na tela inicial sem instalar os modelos no PC.
 
-## Estrutura
+O processamento, os vídeos e a biblioteca ficam no Pod. Baixe os resultados para mantê-los no computador. A conexão lembrada usa armazenamento protegido do Windows. O aplicativo não cria, aluga nem desliga Pods: fechar o app não encerra a cobrança.
 
-| Pasta | Conteúdo |
-| --- | --- |
-| `app/` | Janela Electron, instalação e gerenciamento do ambiente |
-| `backend/` | Motor Python, sem aulas, vozes, modelos ou dados pessoais |
-| `site/` | Página de apresentação para GitHub Pages |
-| `scripts/` | Preparação do backend com CSS e fontes locais |
-| `tests/` | Testes de isolamento, retomada, caminhos e downloads |
+O [guia](runpod/GUIA.md) explica o volume persistente, a porta 5000, a preparação do servidor e o token. O pacote do servidor tem SHA-256 verificado e não contém modelos nem dados pessoais. A execução numa GPU alugada ainda depende da configuração e validação do Pod do usuário.
+
+## Cursos e biblioteca
+
+Importe a pasta inteira para preservar módulos e subpastas. O currículo aparece à esquerda do vídeo. A aula é concluída automaticamente ao terminar; é possível marcar e desmarcar manualmente. Percentual e posição ficam em `data/playback.json` no ambiente de processamento, independentemente da porta local.
 
 ## Desenvolvimento
 
-Com Node.js 22 e internet, no Windows:
+Com Node.js 22 no Windows, dentro desta pasta:
 
 ```powershell
-npm install
+npm ci
 npm test
 npm start
 ```
 
-O ambiente Python é preparado dentro do próprio aplicativo. Não é necessário instalar Python globalmente.
-
-Para testar apenas o carregamento da janela, sem baixar modelos nem iniciar uma dublagem:
+No Prompt de Comando, use `cd /d "G:\AI DUBBING\luminadub"` para trocar também o disco.
 
 ```powershell
 npm run test:smoke
-```
-
-Para gerar os executáveis:
-
-```powershell
 npm run build:windows
 ```
 
-Saída: `dist/LuminaDub-Setup.exe` e `dist/LuminaDub-Portable.exe`. O pacote contém o motor e a interface; os componentes de IA são baixados na primeira instalação do ambiente. O build também guarda as fontes e o CSS do aplicativo localmente, dispensando o CDN para renderizar a interface instalada.
+O build gera Setup e Portable em `dist/`, com backend, CSS e fontes locais. O Setup é recomendado para aberturas recorrentes; o Portable extrai o aplicativo ao abrir.
 
 ## Publicação
 
-1. Criar o repositório `dythz/luminadub` e enviar esta pasta, sem `node_modules`, `dist`, `build` nem os dados do projeto original.
-2. Nas configurações do GitHub Pages, escolher **GitHub Actions**. O workflow `pages.yml` publica somente `site/`.
-3. Executar **Gerar aplicativo Windows** no GitHub Actions para obter os instaladores como artefatos de build.
-4. Uma tag `v*` gera uma release em rascunho. Instalar e testar em uma pasta limpa antes de publicá-la.
-5. O site consulta a última release pública e oferece o arquivo `LuminaDub-Setup.exe` quando ele realmente existe.
+O GitHub Pages publica `site/`. O workflow Windows valida os testes, a sintaxe do script Linux, a interface fonte e a interface empacotada. Depois gera os executáveis, o pacote do servidor e `SHA256SUMS.txt`, e publica a beta. Os instaladores ainda não têm assinatura digital.
 
-Os instaladores ainda não são assinados digitalmente. O Windows pode apresentar o aviso do SmartScreen.
+## Estado da beta
 
-## Verificação realizada
+Instalação real no G:, reabertura, dublagem completa de 25 segundos, fila de duas aulas com subpasta, reprodução e conclusão persistente foram exercitadas no Windows. Os testes de autenticação remota e do pacote do servidor usam serviços simulados, sem alugar GPU.
 
-Nove testes locais passaram: destinos em outros discos e com espaços, rejeição de destinos inválidos, isolamento de caches e variáveis, detecção de ambiente incompleto e movido, reutilização de downloads verificados, validação de origem e SHA-256 e execução literal de argumentos de processos.
-
-**Ainda pendente:** build do Electron, teste visual no aplicativo, instalação limpa dos vários GB do ambiente, teste de dublagem e publicação. Passar nos testes locais não substitui essas verificações.
-
-Veja o andamento em [TASKS.md](TASKS.md).
-
-## Biblioteca de cursos
-
-Importe a pasta inteira do curso para preservar módulos e subpastas. No player, o currículo aparece à esquerda. Ao terminar uma aula ela fica concluída; também é possível marcar ou desmarcar manualmente. O percentual do curso e a posição de reprodução ficam em `data/playback.json` dentro do ambiente escolhido, sem depender da porta local usada pelo aplicativo.
-
-## Site e beta Windows
-
-- Site: https://dythz.github.io/luminadub/
-- Beta: https://github.com/dythz/luminadub/releases/tag/v0.1.0-beta.1
-- Use o Setup para aberturas recorrentes; o Portable precisa extrair o aplicativo ao abrir.
-- O workflow Windows verifica testes, interface fonte e interface empacotada antes de publicar os executáveis e SHA-256.
-
-Os resultados e limites dos testes reais estão em [TEST_RESULTS.md](TEST_RESULTS.md). A tradução técnica e a semelhança da voz continuam sujeitas a revisão.
+Traduções técnicas e semelhança da voz ainda precisam de revisão. Cursos longos, GPUs diferentes e a execução real no RunPod exigem validação adicional. Veja [TASKS.md](TASKS.md).

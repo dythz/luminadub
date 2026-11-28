@@ -34,3 +34,10 @@ O player fechado interceptava cliques porque `.theater` sobrescrevia a classe `h
 - O currículo à esquerda mostrou os dois módulos e a subpasta; ao terminar a primeira aula, marcou Concluída e 50% do curso.
 - A conclusão e a posição foram gravadas em `data/playback.json` no ambiente do G:.
 - A persistência, os valores inválidos e a independência entre aulas passaram em três novos testes Python. Total: 16 testes automatizados.
+
+## Conexão RunPod — testes sem GPU alugada
+
+- Interface de conexão aberta no Electron instalado; URL fora do domínio permitido rejeitada antes de uma conexão; retorno ao backend local confirmado.
+- 14 testes Node e 12 Python passaram: origem HTTPS, credenciais somente em cabeçalhos para o Pod selecionado, rejeição de redirecionamento da sondagem, identidade do serviço, token exigido em uploads e vídeos, SHA-256 e rejeição de caminhos de extração inválidos.
+- A conclusão manual, conclusão automática e retomada foram verificadas no app local após reiniciar com outra porta.
+- Nenhum Pod foi alugado e nenhum vídeo foi enviado à nuvem nesta sessão. O teste ponta a ponta na GPU remota permanece pendente.

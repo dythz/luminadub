@@ -1,6 +1,6 @@
 {
   "name": "luminadub",
-  "version": "0.1.0",
+  "version": "0.2.0-beta.1",
   "private": true,
   "description": "Dublagem local com a voz do narrador",
   "author": "dythz",
@@ -20,11 +20,48 @@
   "build": {
     "appId": "app.luminadub.desktop",
     "productName": "LuminaDub",
-    "directories": {"output": "dist"},
-    "files": ["app/**/*", "site/assets/mark.svg", "package.json"],
-    "extraResources": [{"from": "build/backend", "to": "backend", "filter": ["**/*", "!**/__pycache__/**", "!**/*.pyc", "!data/**", "!static/test.html"]}],
-    "win": {"target": ["nsis", "portable"], "icon": "app/icon.ico", "signAndEditExecutable": true, "signExecutable": false},
-    "nsis": {"oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "installerIcon": "app/icon.ico", "uninstallerIcon": "app/icon.ico", "installerHeaderIcon": "app/icon.ico", "artifactName": "LuminaDub-Setup.exe"},
-    "portable": {"artifactName": "LuminaDub-Portable.exe"}
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "app/**/*",
+      "site/assets/mark.svg",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/backend",
+        "to": "backend",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**",
+          "!**/*.pyc",
+          "!data/**",
+          "!static/test.html"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "app/icon.ico",
+      "signAndEditExecutable": true,
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "installerIcon": "app/icon.ico",
+      "uninstallerIcon": "app/icon.ico",
+      "installerHeaderIcon": "app/icon.ico",
+      "artifactName": "LuminaDub-Setup.exe"
+    },
+    "portable": {
+      "artifactName": "LuminaDub-Portable.exe"
+    }
   }
 }
