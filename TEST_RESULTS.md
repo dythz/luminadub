@@ -90,3 +90,5 @@ O player fechado interceptava cliques porque `.theater` sobrescrevia a classe `h
 
 - Teste de mídia real com FFmpeg e áudio sintético: alterou apenas a segunda fala, manteve a primeira e o vídeo anterior intactos até aplicar. A remontagem gerou MP4 H.264/AAC de 4 segundos e 596.695 bytes; decodificação sem erro. Apenas a síntese de voz foi simulada neste teste.
 - A primeira execução do smoke test falhou porque a verificação seguinte começava antes do evento de fechamento do modal anterior; o teste agora aguarda esse evento.
+
+- Actions 46186760496 passou em Linux, 19 testes Node e 32 Python no Windows, interface fonte, build e interface empacotada. Release 0.4.0-beta.1 pública confirmada com Setup, Portable, servidor, update.json e SHA256SUMS uploaded.

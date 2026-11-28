@@ -70,5 +70,5 @@ A execução em RunPod ainda não foi validada em hardware remoto. O aplicativo 
 - [x] Editar e refazer uma fala isolada, com remontagem e recuperação de substituições interrompidas.
 - [x] Limpar temporários de aulas ociosas com estimativa, preservando materiais de edição.
 - [x] Monitorar conexão, fila e Pod com API v2 de leitura e credenciais protegidas.
-- [ ] Confirmar testes e publicação da beta 0.4.
+- [x] Confirmar testes e publicação da beta 0.4 (Actions 46186760496).
 - [ ] Exercitar geração de prévia/correção com GPU real e monitor com conta RunPod do usuário.
