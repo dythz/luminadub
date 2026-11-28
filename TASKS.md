@@ -23,6 +23,9 @@ Atualizado em 28/11/2026. Esta lista registra o trabalho realizado; não represe
 - [x] Fechar e reabrir o aplicativo instalado, reaproveitando o ambiente preparado.
 - [x] Corrigir o indicador de GPU para aceitar temperatura com casas decimais (3 testes passaram).
 - [x] Gerar ícones da logo para executável, instalador e atalhos (nova compilação pendente).
+- [x] Corrigir o player invisível que interceptava os cliques na versão empacotada.
+- [x] Confirmar abertura do seletor, seleção do arquivo e envio real à fila.
+- [ ] Concluir a dublagem do trecho de 25 segundos (primeiro uso baixando Whisper).
 - [ ] Testar a instalação limpa e a retomada de um download real.
 - [ ] Testar uma dublagem completa pelo novo aplicativo.
 - [ ] Criar/publicar o repositório `dythz/luminadub`.

@@ -82,6 +82,9 @@ async function start() {
     await window.loadFile(installerPath);
     const valid = await window.webContents.executeJavaScript('Boolean(document.querySelector("h1") && document.querySelector("#choose-folder") && document.querySelector("#primary-action") && window.luminadub)');
     if (!valid) throw new Error('A interface do instalador não passou pela verificação.');
+    await window.loadFile(path.join(backend, 'static', 'index.html'));
+    const playerHidden = await window.webContents.executeJavaScript('getComputedStyle(document.getElementById("playerSection")).display === "none"');
+    if (!playerHidden) throw new Error('O player fechado está cobrindo os controles da interface.');
     console.log('LuminaDub installer smoke test OK');
     app.exit(0);
   }

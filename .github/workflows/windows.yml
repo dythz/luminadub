@@ -23,6 +23,11 @@ jobs:
       - run: python -m unittest discover -s tests -p test_gpu_status.py
       - run: npm run test:smoke
       - run: npm run build:windows
+      - name: Testar interface do aplicativo empacotado
+        shell: pwsh
+        run: |
+          $smoke = Start-Process -FilePath "$PWD/dist/win-unpacked/LuminaDub.exe" -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($smoke.ExitCode -ne 0) { exit $smoke.ExitCode }
       - name: Verificar assinatura dos arquivos
         shell: pwsh
         run: |
