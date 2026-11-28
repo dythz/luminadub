@@ -39,7 +39,7 @@ app.commandLine.appendSwitch('disable-http-cache');
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (window) { if (window.isMinimized()) window.restore(); window.focus(); } });
-  app.whenReady().then(start).catch(error => { dialog.showErrorBox('Não foi possível abrir o LuminaDub', error.message); app.quit(); });
+  app.whenReady().then(start).catch(error => { if(process.argv.includes('--smoke-test')){console.error(error.stack||error);app.exit(1);return;} dialog.showErrorBox('Não foi possível abrir o LuminaDub', error.message); app.quit(); });
 }
 
 function trusted(event) {
@@ -186,13 +186,18 @@ async function start() {
     }
   });
   if (process.argv.includes('--smoke-test')) {
+    const smokeTimeout=setTimeout(()=>{console.error('Smoke test excedeu 90 segundos.');app.exit(1);},90000);smokeTimeout.unref();
+    console.log('Smoke: instalador');
     await window.loadFile(installerPath);
     const valid = await window.webContents.executeJavaScript('Boolean(document.querySelector("h1") && document.querySelector("#choose-folder") && document.querySelector("#primary-action") && window.luminadub)');
     if (!valid) throw new Error('A interface do instalador não passou pela verificação.');
+    console.log('Smoke: conexão');
     await window.loadFile(connectionPage);
     const remoteValid=await window.webContents.executeJavaScript('Boolean(document.querySelector("#remote-url") && document.querySelector("#remote-token") && window.luminadub.connectRemote)');
     if (!remoteValid) throw new Error('A interface de conexão não passou pela verificação.');
+    console.log('Smoke: avisos de atualização');
     await require('./smoke.cjs').smokeUpdateDialogs(window);
+    console.log('Smoke: biblioteca, fila e pausa');
     await require('./smoke.cjs').smokeInterface(window,backend,url=>{localOrigin=url;});
     console.log('LuminaDub installer smoke test OK');
     app.exit(0);
