@@ -68,3 +68,5 @@ O player fechado interceptava cliques porque `.theater` sobrescrevia a classe `h
 - 17 testes Node passaram; sintaxe dos novos scripts verificada.
 - Smoke test ampliado para verificar tema escuro, mensagem literal, foco inicial, resposta do botão e Escape nas janelas de download, instalação e erro.
 - O usuário mostrou o aviso real da beta 2 detectada na versão anterior; download e instalação ainda não confirmados.
+
+- Beta 4: Actions 46170750868 passou em Linux, 34 testes Windows, interface fonte e empacotada, incluindo as novas janelas de atualização. Release pública 0.3.0-beta.4 confirmada com Setup, Portable, servidor, update.json e hashes. A verificação automática inicia três segundos após a interface estar pronta; a janela modal recebe foco à frente do app. Instalação real pelo usuário permanece pendente.
