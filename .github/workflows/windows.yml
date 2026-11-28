@@ -1,0 +1,43 @@
+name: Gerar aplicativo Windows
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: ['app/**', 'backend/**', 'scripts/**', 'tests/**', 'package.json', '.github/workflows/windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run test:smoke
+      - run: npm run build:windows
+      - name: Verificar assinatura dos arquivos
+        shell: pwsh
+        run: |
+          Get-FileHash dist/LuminaDub-Setup.exe, dist/LuminaDub-Portable.exe -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $([System.IO.Path]::GetFileName($_.Path))" } |
+            Set-Content dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LuminaDub-Windows
+          path: |
+            dist/LuminaDub-Setup.exe
+            dist/LuminaDub-Portable.exe
+            dist/SHA256SUMS.txt
+      - name: Publicar release de teste
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME dist/LuminaDub-Setup.exe dist/LuminaDub-Portable.exe dist/SHA256SUMS.txt --draft --title "LuminaDub $env:GITHUB_REF_NAME" --notes "Versão de teste. Validar instalação limpa antes de publicar."

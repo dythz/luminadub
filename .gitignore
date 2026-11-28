@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+.dev-shell/
+app/vendor/
+*.log
+.env*
+backend/data/
+backend/__pycache__/
+**/__pycache__/
+**/*.pyc
+.preview/
+test-results/

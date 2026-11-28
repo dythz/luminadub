@@ -1,0 +1,17 @@
+'use strict';
+const {contextBridge, ipcRenderer} = require('electron');
+contextBridge.exposeInMainWorld('luminadub', Object.freeze({
+  getSetup:() => ipcRenderer.invoke('setup:get'),
+  chooseFolder:() => ipcRenderer.invoke('setup:choose-folder'),
+  install:root => ipcRenderer.invoke('setup:install', root),
+  openApp:() => ipcRenderer.invoke('setup:open-app'),
+  createShortcut:() => ipcRenderer.invoke('setup:shortcut'),
+  openLogs:() => ipcRenderer.invoke('setup:logs'),
+  minimize:() => ipcRenderer.send('window:minimize'),
+  close:() => ipcRenderer.send('window:close'),
+  onProgress:listener => {
+    const handler = (_event, value) => listener(value);
+    ipcRenderer.on('setup:progress', handler);
+    return () => ipcRenderer.removeListener('setup:progress', handler);
+  },
+}));
