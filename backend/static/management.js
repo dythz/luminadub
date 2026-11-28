@@ -1,3 +1,30 @@
+// Native <dialog> keeps keyboard focus inside the confirmation and Escape cancels.
+var managementConfirmationOpen=false;
+function confirmManagement(options){
+    if(managementConfirmationOpen)return Promise.resolve(false);
+    managementConfirmationOpen=true;
+    return new Promise(function(resolve){
+        var previousFocus=document.activeElement;
+        var dialog=document.createElement('dialog');dialog.className='management-dialog';
+        dialog.setAttribute('aria-labelledby','managementDialogTitle');
+        dialog.setAttribute('aria-describedby','managementDialogDescription managementDialogDetail');
+        var icon=document.createElement('span');icon.className='management-dialog-icon';icon.setAttribute('aria-hidden','true');icon.textContent=options.kind==='delete'?'−':'Ⅱ';
+        var title=document.createElement('h2');title.id='managementDialogTitle';title.textContent=options.title;
+        var description=document.createElement('p');description.id='managementDialogDescription';description.textContent=options.description;
+        var detail=document.createElement('p');detail.id='managementDialogDetail';detail.className='management-dialog-detail';detail.textContent=options.detail;
+        var actions=document.createElement('div');actions.className='management-dialog-actions';
+        var cancel=document.createElement('button');cancel.type='button';cancel.className='management-dialog-cancel';cancel.textContent='Voltar';cancel.autofocus=true;
+        var accept=document.createElement('button');accept.type='button';accept.className='management-dialog-accept';accept.textContent=options.accept;
+        cancel.onclick=function(){dialog.close('cancel')};accept.onclick=function(){dialog.close('accept')};
+        actions.append(cancel,accept);dialog.append(icon,title,description,detail,actions);
+        dialog.addEventListener('close',function(){
+            var accepted=dialog.returnValue==='accept';dialog.remove();managementConfirmationOpen=false;
+            if(previousFocus&&previousFocus.isConnected)previousFocus.focus({preventScroll:true});
+            resolve(accepted);
+        },{once:true});
+        document.body.append(dialog);dialog.showModal();cancel.focus({preventScroll:true});
+    });
+}
 async function cancelSessions(sessions){
     if(!sessions.length)return;
     var response=await fetch('/api/queue/cancel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessions:sessions})});
@@ -21,7 +48,7 @@ function stopUploads(root){
     uploadPending=uploadPending.filter(function(p){return root&&splitRel(p.rel).root!==root});
 }
 async function cancelJobs(jobs,root,all){
-    if(!confirm(all?'Cancelar a dublagem em andamento, os envios e os vídeos pendentes? Os vídeos já concluídos serão mantidos.':root?'Cancelar os itens pendentes e a dublagem desta pasta?':'Cancelar este vídeo? Se estiver dublando, o processamento será interrompido.'))return;
+    if(!await confirmManagement({title:all?'Cancelar toda a fila?':root?'Cancelar esta pasta?':'Cancelar este vídeo?',description:all?'Os envios, a dublagem em andamento e os vídeos pendentes serão interrompidos.':root?'Os envios e as dublagens pendentes ou em andamento desta pasta serão interrompidos.':'Se o vídeo estiver dublando, o processamento será interrompido.',detail:'Os vídeos já concluídos serão mantidos na biblioteca.',accept:all?'Cancelar fila':root?'Cancelar pasta':'Cancelar vídeo'}))return;
     try{
         if(all||root)stopUploads(root);
         await cancelSessions(jobs.filter(function(j){return ['queued','running'].includes(j.status)}).map(function(j){return j.session_id}));
@@ -63,7 +90,7 @@ async function releasePlayer(ids){
 }
 async function removeLibraryFolder(folder){
     var videos=allDownloads.filter(function(v){return v.rel_path&&v.rel_path.startsWith(folder+'/')});
-    if(!confirm('Excluir a pasta “'+folder+'”, com '+videos.length+' vídeo(s) dublado(s), legendas e progresso? As cópias organizadas da biblioteca serão removidas. Os arquivos originais e uploads de entrada serão preservados.'))return;
+    if(!await confirmManagement({kind:'delete',title:'Excluir esta pasta?',description:folder+' · '+videos.length+(videos.length===1?' vídeo dublado':' vídeos dublados'),detail:'Os vídeos dublados, legendas e progresso desta pasta serão excluídos da biblioteca. Seus arquivos originais e envios de entrada serão preservados. Essa ação não pode ser desfeita.',accept:'Excluir pasta'}))return;
     try{
         await releasePlayer(videos.map(function(v){return v.project_id}));
         var response=await fetch('/api/library/delete-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:folder})});
@@ -83,7 +110,7 @@ folderDownloadCard=function(root,videos,searching){
     return card;
 };
 deleteDownload=async function(video){
-    if(!confirm('Excluir o vídeo dublado e suas legendas da biblioteca? O arquivo original e o upload de entrada serão preservados.'))return;
+    if(!await confirmManagement({kind:'delete',title:'Excluir este vídeo?',description:video.filename||'Vídeo dublado',detail:'O vídeo dublado, suas legendas e o progresso serão excluídos da biblioteca. O arquivo original e o envio de entrada serão preservados. Essa ação não pode ser desfeita.',accept:'Excluir vídeo'}))return;
     try{
         await releasePlayer([video.project_id]);
         var response=await fetch('/api/downloads/'+video.project_id,{method:'DELETE'}),data=await response.json();

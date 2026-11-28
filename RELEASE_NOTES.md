@@ -1,4 +1,6 @@
-# LuminaDub 0.3.0 Beta
+# LuminaDub 0.3.0 Beta 2
+
+Confirmações de exclusão e cancelamento integradas ao visual escuro do aplicativo, com botões claros, foco por teclado e Escape para voltar. Esta build também permite testar o aviso de atualização a partir da beta 0.3.0-beta.1.
 
 Dublagem local do inglês para português do Brasil com a voz do narrador.
 

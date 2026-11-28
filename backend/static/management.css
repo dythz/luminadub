@@ -1,3 +1,17 @@
 .management-button{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:6px 10px;border:1px solid #795653;border-radius:8px;color:#e1b6ae;background:#57383415;font-size:11px;line-height:1.4;margin-top:12px;transition:background-color 150ms ease,border-color 150ms ease;}
 .management-button:disabled{opacity:.6;cursor:wait;}.management-button:focus-visible{outline:2px solid #7fb6ff;outline-offset:3px;}.lesson-row .management-button,.mod-label .management-button{margin-top:0;flex-shrink:0;}.mod-label{flex-wrap:wrap;}#cancelAllJobs{margin-top:14px;margin-bottom:4px;}@media(hover:hover){.management-button:not(:disabled):hover{background:#74484035;border-color:#bd8a80;}}
 .desktop-update-button{min-height:32px;padding:7px 10px;border:1px solid #3e5369;border-radius:9px;font-size:11px;color:#b9d9f2;background:#1b2c3d33;}.desktop-update-button:disabled{opacity:.6;cursor:wait;}.desktop-update-button:focus-visible{outline:2px solid #7fb6ff;outline-offset:3px;}
+
+.management-dialog{box-sizing:border-box;width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 64px);margin:auto;padding:28px;border:1px solid #ffffff1a;border-radius:20px;color:#e6edf5;background:#10151c;box-shadow:0 24px 90px #0009;font-family:inherit;overflow:auto;}
+.management-dialog::backdrop{background:#02060bc7;backdrop-filter:blur(6px);}
+.management-dialog-icon{display:flex;align-items:center;justify-content:center;width:40px;height:40px;margin-bottom:18px;border:1px solid #de9d8730;border-radius:12px;background:#de9d8710;color:#edb5a2;font-size:24px;line-height:1;}
+.management-dialog h2{margin:0 0 12px;font-size:21px;font-weight:600;line-height:1.25;letter-spacing:-.5px;}
+.management-dialog p{margin:0;color:#d4dfeb;font-size:14px;line-height:1.6;overflow-wrap:anywhere;}
+.management-dialog p.management-dialog-detail{margin-top:12px;color:#92a2b5;font-size:13px;}
+.management-dialog-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-top:26px;}
+.management-dialog-actions button{min-height:42px;padding:10px 17px;border-radius:10px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;transition:background-color 150ms ease,border-color 150ms ease;}
+.management-dialog-cancel{border:1px solid #ffffff1c;background:#ffffff06;color:#d9e5f1;}
+.management-dialog-accept{border:1px solid #d99a824d;background:#743e32;color:#ffe7df;}
+.management-dialog-actions button:focus-visible{outline:2px solid #7fb6ff;outline-offset:3px;}
+@media(hover:hover){.management-dialog-cancel:hover{background:#ffffff10;}.management-dialog-accept:hover{background:#8c4a3b;}}
+@media(max-width:480px){.management-dialog{padding:22px;}.management-dialog-actions button{flex:1;}}

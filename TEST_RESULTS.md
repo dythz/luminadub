@@ -53,3 +53,9 @@ O player fechado interceptava cliques porque `.theater` sobrescrevia a classe `h
 - A conexão de controle nativo do Windows ficou indisponível nesta sessão. O teste interativo por cliques e a instalação real de uma atualização permanecem pendentes; o smoke test do Electron no GitHub valida os controles de fila, pasta e atualização com um servidor simulado.
 
 - GitHub Actions 46168880616: validação Linux, 34 testes Windows, interface fonte, build e interface empacotada passaram. Beta 0.3.0-beta.1 publicada com Setup, Portable, servidor, update.json e SHA256SUMS; os cinco arquivos foram confirmados como uploaded na API do GitHub.
+
+## Beta 0.3.0-beta.2 — confirmação visual
+
+- Os 17 testes Node passaram; scripts alterados passaram na verificação de sintaxe.
+- Smoke test ampliado para abrir e fechar os modais reais de exclusão de pasta, vídeo e cancelamento da fila, verificar tema escuro, foco em Voltar e bloqueio de duplicação, sem executar exclusões.
+- Controle nativo do Windows continua indisponível; aviso e instalação reais da atualização ainda dependem do teste no PC.
