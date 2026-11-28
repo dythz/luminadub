@@ -82,3 +82,13 @@ Para o RunPod receber os controles novos, atualize também o servidor conforme `
 ### Pausar e retomar
 
 Na aba Fila, use **Pausar fila** e **Retomar fila**. A pausa é cooperativa: pode aguardar um ponto seguro da etapa atual. Enquanto isso, a interface mostra **Pausando…**; depois, **Fila pausada**. O processamento continua do ponto mantido em memória ao retomar, e os próximos vídeos aguardam. Os envios podem continuar. A escolha de manter a fila pausada fica salva no ambiente. Para disponibilizar os controles no modo RunPod, atualize também o servidor do Pod.
+
+## Ferramentas da beta 0.4
+
+- **Recuperação da fila:** itens em andamento e aguardando são gravados no ambiente; ao reabrir, o programa respeita a pausa e retoma as etapas ainda necessárias.
+- **Gerar prévia de voz:** selecione um vídeo ou curso e use o botão ao lado de Iniciar. Apenas o primeiro vídeo é preparado; a primeira fala traduzida gera um áudio para ouvir na fila. A seleção continua disponível para iniciar o curso completo.
+- **Corrigir fala:** abra uma aula no player, escolha a fala, edite o texto e gere uma prévia. Ao aplicar, só aquela voz é sintetizada; a sincronização e a montagem do vídeo são refeitas. Aulas antigas sem segmentos de voz precisam ser geradas novamente.
+- **Limpar temporários:** mostra uma estimativa conservadora de espaço recuperável em aulas concluídas e ociosas. Mantém entradas, resultados, modelos e materiais essenciais para futuras correções.
+- **Painel RunPod:** acompanha conexão, trabalhos e GPU. Vincule em Conexão uma chave da conta com permissão `pods:read` para consultar o Pod e a tarifa em `GET https://api.runpod.io/v2/pods/{id}`. A chave é cifrada no Windows e não é enviada ao servidor do Pod. A estimativa considera a tarifa atual desde a última inicialização e exclui armazenamento; consulte a fatura no RunPod. Não há aluguel ou desligamento automático.
+
+No modo remoto, atualize também o pacote do servidor no Pod. Os dados e a fila ficam no ambiente que está processando os vídeos.

@@ -49,13 +49,15 @@ class PipelineState:
 
     def save(self):
         self.state_file.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.state_file, "w", encoding="utf-8") as f:
+        temp = self.state_file.with_suffix(".tmp")
+        with open(temp, "w", encoding="utf-8") as f:
             json.dump({
                 "completed_stages": self.completed_stages,
                 "current_stage": self.current_stage,
                 "error": self.error,
                 "stage_details": self.stage_details,
             }, f, indent=2, ensure_ascii=False)
+        temp.replace(self.state_file)
 
     def mark_running(self, stage: str):
         self.current_stage = stage

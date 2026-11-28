@@ -8,7 +8,7 @@ import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
 
-TAG = "v0.3.0-beta.5"
+TAG = "v0.4.0-beta.1"
 BASE = f"https://github.com/dythz/luminadub/releases/download/{TAG}"
 ARCHIVE = "LuminaDub-Server.zip"
 

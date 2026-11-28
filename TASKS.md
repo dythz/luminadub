@@ -62,3 +62,13 @@ A execução em RunPod ainda não foi validada em hardware remoto. O aplicativo 
 - [x] Excluir o tempo pausado do limite de execução e da estimativa do worker.
 - [x] Testar retomada, cancelamento pausado, persistência e callbacks paralelos.
 - [x] Confirmar build e publicação da beta 5 (Actions 46172425440).
+
+## Beta 0.4 — ferramentas de curso
+
+- [x] Persistir a fila completa e recuperar itens que ainda não começaram.
+- [x] Gerar prévia da primeira fala antes do processamento completo do curso.
+- [x] Editar e refazer uma fala isolada, com remontagem e recuperação de substituições interrompidas.
+- [x] Limpar temporários de aulas ociosas com estimativa, preservando materiais de edição.
+- [x] Monitorar conexão, fila e Pod com API v2 de leitura e credenciais protegidas.
+- [ ] Confirmar testes e publicação da beta 0.4.
+- [ ] Exercitar geração de prévia/correção com GPU real e monitor com conta RunPod do usuário.

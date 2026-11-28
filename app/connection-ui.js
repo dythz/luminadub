@@ -28,3 +28,11 @@ if(connectionBridge)connectionBridge.getConnection().then(value=>{
     byId('remote-form').after(button);
   }
 }).catch(()=>status('Não foi possível ler a conexão salva.',true));
+
+byId('monitor-save').onclick=async()=>{
+  byId('monitor-save').disabled=true;
+  try{const data=await connectionBridge.savePodMonitor({podId:byId('monitor-pod').value.trim(),apiKey:byId('monitor-key').value.trim()});byId('monitor-key').value='';byId('monitor-status').textContent=data.name+' · '+data.status+' · US$ '+data.rate_usd_hour+'/h';}
+  catch(error){byId('monitor-status').textContent=error.message;}finally{byId('monitor-save').disabled=false;}
+};
+byId('monitor-remove').onclick=async()=>{try{await connectionBridge.removePodMonitor();byId('monitor-status').textContent='Chave removida.';}catch{byId('monitor-status').textContent='Nenhuma chave foi removida.';}};
+connectionBridge.getPodMonitor().then(data=>{if(data.configured){byId('monitor-pod').value=data.podId;byId('monitor-status').textContent=data.name+' · '+data.status;}}).catch(()=>{});

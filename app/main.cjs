@@ -3,6 +3,7 @@ const {app, BrowserWindow, ipcMain, dialog, shell, safeStorage} = require('elect
 const {validateRemote, probeRemote, remoteHeaders} = require('./remote.cjs');
 const {UpdateService} = require('./updates.cjs');
 const {showUpdateDialog} = require('./update-dialog.cjs');
+const {validateAccount,fetchPod} = require('./runpod-monitor.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
@@ -59,6 +60,13 @@ function savedRemote() {
   const saved=readJson(connectionPath);
   if (!saved?.encryptedToken || !safeStorage.isEncryptionAvailable()) return null;
   try {return validateRemote({url:saved.url,token:safeStorage.decryptString(Buffer.from(saved.encryptedToken,'base64'))});} catch {return null;}
+}
+const accountPath=path.join(app.getPath('userData'),'runpod-monitor.json');
+let podCache=null;
+function readPodAccount(){
+  const saved=readJson(accountPath);
+  if(!saved||!safeStorage.isEncryptionAvailable())return null;
+  try{return validateAccount({podId:saved.podId,apiKey:safeStorage.decryptString(Buffer.from(saved.key,'base64'))});}catch{return null;}
 }
 async function showConnections() {
   window.setResizable(true); window.setSize(1060,780);
@@ -218,6 +226,20 @@ async function start() {
 }
 
 function registerIpc() {
+  ipcMain.handle('runpod:monitor-save',async(event,input)=>{
+    trustedConnection(event);
+    if(!safeStorage.isEncryptionAvailable())throw new Error('A proteção de credenciais do Windows está indisponível.');
+    const account=validateAccount(input);const status=await fetchPod(account);
+    writeJsonAtomic(accountPath,{podId:account.podId,key:safeStorage.encryptString(account.apiKey).toString('base64')});podCache=status;return status;
+  });
+  ipcMain.handle('runpod:monitor-remove',event=>{trustedConnection(event);fs.unlinkSync(accountPath);podCache=null;return {ok:true};});
+  ipcMain.handle('runpod:monitor',async event=>{
+    trustedSettings(event);const account=readPodAccount();
+    if(!account)return {configured:false};
+    if(remoteConnection&&!new URL(remoteConnection.origin).hostname.startsWith(account.podId+'-'))return {configured:false,mismatch:true};
+    if(podCache&&Date.now()-podCache.checked_at<30000)return podCache;
+    podCache=await fetchPod(account);return podCache;
+  });
   ipcMain.on('uploads:state',(event,busy)=>{try{trustedSettings(event);uploadsInFlight=busy===true;}catch{}});
   ipcMain.handle('updates:check',event=>{trustedSettings(event);return checkForUpdates(true);});
   ipcMain.handle('updates:state',event=>{trustedSettings(event);return updateService.state;});

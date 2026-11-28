@@ -78,3 +78,12 @@ O player fechado interceptava cliques porque `.theater` sobrescrevia a classe `h
 - Smoke test ampliado para Pausar fila/Retomar fila e aviso de estado. Teste de pausa com inferência real na GPU permanece pendente.
 
 - Actions 46172425440 passou: Linux, 17 testes Node e 21 Python no Windows, interface fonte e empacotada com controles de pausa e retomada. Beta 0.3.0-beta.5 pública com os cinco arquivos uploaded. A execução anterior ficou presa no smoke test; o modo de teste agora registra falhas no terminal, encerra sem caixa nativa e tem limite de 90 segundos.
+
+## Beta 0.4 — fila durável e ferramentas de curso
+
+- Testes de recuperação verificam ordem, itens sem etapa iniciada e exclusão de tarefas canceladas/concluídas da recuperação.
+- Testes com sintetizador simulado verificam uma única fala gerada, outras falas intactas, prévia sem alteração da aula, falha sem substituir o original e recuperação de substituição interrompida.
+- O worker real com etapas simuladas confirma que a prévia inicial para na tradução e gera apenas a primeira fala.
+- Limpeza ignora projetos ocupados e preserva entradas, vídeo final, referências e segmentos.
+- Monitor RunPod verifica endpoint fixo, rejeição de redirecionamento de credenciais, filtragem de campos e estimativa distinta de tarifa quando parado.
+- Geração real por GPU, instalação interativa e leitura de uma conta RunPod real permanecem pendentes.

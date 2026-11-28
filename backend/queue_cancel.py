@@ -15,7 +15,10 @@ class CancellationSupport:
         if folder == root or not folder.is_relative_to(root):
             raise ValueError("Invalid project path")
         folder.mkdir(parents=True, exist_ok=True)
-        marker = folder / "cancelled.json"
+        task = job.get("config_overrides", {}).get("_studio_task", {})
+        task_id = task.get("id", "")
+        filename = ".studio-cancel-" + task_id + ".json" if task.get("kind") in ("preview", "replace") and re.fullmatch(r"[a-f0-9]{32}", task_id) else "cancelled.json"
+        marker = folder / filename
         temp = marker.with_suffix(".tmp")
         temp.write_text(json.dumps({"cancelled": True, "time": time.time()}), encoding="utf-8")
         temp.replace(marker)
@@ -41,6 +44,8 @@ class CancellationSupport:
                 self._mark_cancelled(job)
                 job.update(cancel_requested=True, stage="Cancelando…")
                 results.append({"session_id": job["session_id"], "status": "cancelling"})
+            if hasattr(self, "_persist_queue_locked"):
+                self._persist_queue_locked()
             self._hint_next_job()
         return results
 

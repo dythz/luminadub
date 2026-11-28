@@ -185,6 +185,20 @@ def run(project_id: str, session_id: str, config_overrides: dict, event_queue, p
 
         gate = PauseGate(config.PROJECTS_DIR, emit=emit, cancelled=project_dir / "cancelled.json")
         gate.wait()
+        task = config_overrides.get("_studio_task", {})
+        if task.get("kind") in ("preview", "replace"):
+            from studio import validate_task
+            validate_task(task)
+            gate.cancelled = project_dir / (".studio-cancel-" + task["id"] + ".json")
+        if task.get("kind") in ("preview", "replace"):
+            from studio import render_task
+            def studio_progress(frac, desc=""):
+                gate.wait()
+                emit("progress", {"frac": frac, "desc": desc})
+            result = render_task(project_dir, config, task, studio_progress)
+            gate.wait()
+            emit("done", {"project_id": project_id, **result})
+            return
         pipeline = DubbingPipeline(project_id=project_id, config=config)
         pipeline.setup_project(str(video_files[0]))
 
@@ -194,6 +208,8 @@ def run(project_id: str, session_id: str, config_overrides: dict, event_queue, p
         if not config.enable_vocal_separation and "separate" in stages_to_run:
             stages_to_run.remove("separate")
 
+        if task.get("kind") == "preview_initial":
+            stages_to_run = [s for s in stages_to_run if s in ("extract", "separate", "transcribe", "translate")]
         total_stages = len(stages_to_run)
         start_time = time.time()
         pause_baseline = gate.paused_seconds
@@ -291,6 +307,15 @@ def run(project_id: str, session_id: str, config_overrides: dict, event_queue, p
                 })
                 return
 
+        if task.get("kind") == "preview_initial":
+            from studio import render_task
+            def preview_progress(frac, desc=""):
+                gate.wait()
+                emit("progress", {"frac": frac, "desc": desc})
+            result = render_task(project_dir, config, task, preview_progress)
+            gate.wait()
+            emit("done", {"project_id": project_id, **result})
+            return
         gate.wait()
         total_time = time.time() - start_time - (gate.paused_seconds - pause_baseline)
         output_dir = config.PROJECTS_DIR / project_id / "output"

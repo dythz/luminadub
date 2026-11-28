@@ -11,6 +11,7 @@ from threading import Lock, Thread
 from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from queue_cancel import CancellationSupport
+from queue_store import QueueStore
 from queue_pause import PauseSupport, PauseGate
 
 
@@ -35,7 +36,7 @@ class QueuePauseTests(unittest.TestCase):
         self.events, self.published = [], []
         source = ast.parse((Path(__file__).resolve().parents[1] / "backend/server.py").read_text(encoding="utf-8"))
         node = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == "JobQueue")
-        namespace = dict(CancellationSupport=CancellationSupport, PauseSupport=PauseSupport, Lock=Lock, Thread=Thread, mp=mp, time=time,
+        namespace = dict(QueueStore=QueueStore, CancellationSupport=CancellationSupport, PauseSupport=PauseSupport, Lock=Lock, Thread=Thread, mp=mp, time=time,
                          logger=logging.getLogger("pause-test"), CONFIG=SimpleNamespace(PROJECTS_DIR=self.root),
                          _project_meta=lambda pid: {}, sse_send=lambda *event: self.events.append(event),
                          _publish_to_library=self.published.append, sse_queues={}, TERMINAL_EVENTS=("done", "error", "cancelled", "stage_error"))
@@ -54,6 +55,10 @@ class QueuePauseTests(unittest.TestCase):
         self.queue = Queue()
 
     def tearDown(self):
+        pending = [j["session_id"] for j in self.queue.get_all_jobs() if j["status"] in ("queued", "running")]
+        if pending:
+            self.queue.cancel_many(pending)
+            self.wait_for(lambda: self.queue._active is None)
         self.queue.set_paused(False)
         if self.queue._worker_process and self.queue._worker_process.is_alive():
             self.queue._worker_process.terminate()
@@ -139,3 +144,15 @@ class QueuePauseTests(unittest.TestCase):
                 thread.join(5)
         self.assertEqual(events, ["paused", "resumed"])
         self.assertGreater(gate.paused_seconds, 0.09)
+
+    def test_pending_queue_is_restored_in_order_even_if_no_stage_started(self):
+        self.queue.set_paused(True)
+        self.enqueue_pair()
+        restored = self.queue_type()
+        try:
+            self.assertEqual(restored.restore_queue(), 2)
+            self.assertIsNone(restored._active)
+            self.assertEqual([j["project_id"] for j in restored._queue], ["one", "two"])
+        finally:
+            for name in ["_job_input_queue", "_event_queue", "_prefetch_queue"]:
+                channel = getattr(restored, name); channel.cancel_join_thread(); channel.close()

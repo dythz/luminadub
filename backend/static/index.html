@@ -835,7 +835,7 @@ function removeFile(index){
 }
 
 function clearFiles(){
-    videoFiles=[];
+    if(!previewRequest)videoFiles=[];
     renderFileList();
 }
 
@@ -1704,10 +1704,11 @@ async function uploadInChunks(file, fileIdx, totalFiles, signal){
 var uploadControl=null;
 document.getElementById('startBtn').addEventListener('click',async function(){
     if(uploadControl){toast('Aguarde ou cancele o envio atual.','info');return}
-    if(!videoFiles.length){toast('Selecione pelo menos um video','err');return}
+    if(!videoFiles.length){window.requestVoicePreview=false;toast('Selecione pelo menos um video','err');return}
     try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}
     var btn=this;
-    var filesToSend=[...videoFiles];
+    var previewRequest=!!window.requestVoicePreview;window.requestVoicePreview=false;
+    var filesToSend=previewRequest?[videoFiles[0]]:[...videoFiles];
     uploadControl={stop:false,skipFolders:new Set(),controller:null,currentRel:''};
     if(window.luminadub&&window.luminadub.setUploadState)window.luminadub.setUploadState(true);
     // Clear file list immediately
@@ -1734,7 +1735,7 @@ document.getElementById('startBtn').addEventListener('click',async function(){
             var sid=pid+'-'+Date.now()+'-'+i;
 
             var startData=await(await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-                project_id:pid,session_id:sid,filename:file.name,
+                project_id:pid,session_id:sid,filename:file.name,preview_only:previewRequest,
                 rel_path:relPathOf(file)!==file.name?relPathOf(file):'',
                 tts_engine:ttsEngine,translation_engine:translationEngine,
                 ollama_model:document.getElementById('ollamaModel').value,
@@ -1743,7 +1744,7 @@ document.getElementById('startBtn').addEventListener('click',async function(){
             })})).json();
             if(startData.error){console.error('Start error:',startData.error);toast(file.name+': '+startData.error,'err');continue}
 
-            activeSessions[sid]={projectId:pid,filename:file.name};
+            activeSessions[sid]={projectId:pid,filename:file.name,preview:previewRequest};
             listenSSE(sid);
             if(uploadControl.stop||uploadControl.skipFolders.has(splitRel(relPathOf(file)).root)){await cancelSessions([sid]);continue}
             toast(file.name+' enviado para a fila','info');
@@ -1799,6 +1800,7 @@ function listenSSE(sid){
     es.addEventListener('gone',function(){es.close();renderQueue()});
     es.addEventListener('done',async function(e){
         var d=JSON.parse(e.data);
+        if(d.studio_task){es.close();toast(d.studio_task==='replace'?'Fala corrigida e vídeo remontado.':'Prévia pronta: use Ouvir prévia na fila.','ok');handledSessions[sid]=true;renderQueue();renderDownloads();return;}
         document.getElementById('progressPct').textContent='100%';
         document.getElementById('progressBar').style.width='100%';
         document.getElementById('elapsedTime').textContent='Total: '+fmt(d.total_time);
@@ -2110,6 +2112,7 @@ renderQueue();renderDownloads();
 <script src="/static/courses.js"></script>
 <script src="/static/management.js"></script>
 <script src="/static/desktop-updates.js"></script>
+<script src="/static/studio-ui.js"></script>
 <div id="toasts"></div>
 </body>
 </html>

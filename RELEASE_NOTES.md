@@ -1,4 +1,14 @@
-# LuminaDub 0.3.0 Beta 5
+# LuminaDub 0.4.0 Beta 1
+
+- Fila salva em disco, recuperando itens ativos e pendentes ao reabrir.
+- Prévia da primeira fala do primeiro vídeo, antes de iniciar o curso completo.
+- Correção de uma fala com geração isolada, prévia e remontagem sem sintetizar todas as outras vozes.
+- Limpeza seletiva de temporários com estimativa de espaço, preservando modelos, entradas, resultados e segmentos de edição.
+- Painel RunPod com conexão, fila e consulta de Pod/tarifa pela API v2, usando chave de leitura protegida no Windows.
+
+As prévias ainda executam as etapas de preparação do primeiro vídeo. A correção preserva o vídeo anterior até a nova montagem ficar pronta. Aulas antigas cujos segmentos foram apagados precisam ser geradas novamente para permitir substituição de fala.
+
+O monitor requer chave com pods:read, configurada em Conexão. A estimativa usa a tarifa atual e o tempo desde a inicialização do Pod; não é a fatura e não inclui armazenamento. Esta versão não cria nem desliga GPUs.
 
 Pausar fila e Retomar fila: a dublagem aguarda um ponto seguro, preserva o processamento em memória e bloqueia os próximos vídeos. A interface distingue Pausando de Pausado. Os envios podem continuar; a pausa não conta no limite de processamento.
 

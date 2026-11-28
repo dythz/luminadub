@@ -268,24 +268,23 @@ def group_into_course():
 
 
 def _clean_work(project_id: str) -> None:
-    """Apaga os áudios intermediários (~200 MB por vídeo). Ficam as legendas,
-    o state.json e dubbed_vocals.wav (pra refazer só a mixagem se precisar)."""
+    """Remove regeneráveis, mantendo referências e falas para futuras correções."""
     import shutil
     work = CONFIG.PROJECTS_DIR / project_id / "work"
     if not work.is_dir():
         return
     freed = 0
-    for name in ("audio_full.wav", "audio_whisper.wav", "vocals.wav", "background.wav",
-                 "vocals_enhanced.wav", "final_audio.wav"):
+    for name in ("audio_whisper.wav", "vocals_enhanced.wav", "final_audio.wav"):
         f = work / name
-        if f.exists():
+        if f.is_file():
             freed += f.stat().st_size
-            f.unlink(missing_ok=True)
-    for d in ("pt_segments", "pt_synced"):
-        p = work / d
-        if p.is_dir():
-            freed += sum(x.stat().st_size for x in p.rglob("*") if x.is_file())
-            shutil.rmtree(p, ignore_errors=True)
+            f.unlink()
+    p = work / "pt_synced"
+    if p.is_dir():
+        from library_cleanup import contained
+        p = contained(CONFIG.PROJECTS_DIR, p)
+        freed += sum(x.stat().st_size for x in p.rglob("*") if x.is_file())
+        shutil.rmtree(p)
     if freed:
         logger.info(f"[CLEAN] {project_id}: {freed / 1024 / 1024:.0f} MB de arquivos de trabalho apagados")
 
@@ -314,6 +313,7 @@ from library_cleanup import folder_parts, matches_folder, remove_outputs
 
 
 from queue_pause import PauseSupport
+from queue_store import QueueStore
 
 
 class JobQueue(CancellationSupport, PauseSupport):
@@ -336,6 +336,7 @@ class JobQueue(CancellationSupport, PauseSupport):
         self._emit_cancel = lambda *args: sse_send(*args)
         self._worker_stop_failed = False
         self._init_pause()
+        self._store = QueueStore(self._cancel_root)
         self._mp_ctx = mp.get_context("spawn")
         self._job_input_queue = self._mp_ctx.Queue()
         self._event_queue = self._mp_ctx.Queue()
@@ -416,13 +417,40 @@ class JobQueue(CancellationSupport, PauseSupport):
                 "stage": "",
                 "started_at": None,
             }
+            if config_overrides.get("_studio_task"):
+                job["rel_path"] = ""
+                if config_overrides["_studio_task"]["kind"].startswith("preview"):
+                    job["filename"] = "Prévia: " + filename
             self._queue.append(job)
+            try:
+                self._persist_queue_locked()
+            except Exception:
+                self._queue.remove(job)
+                raise
             self._start_next_locked()
             if self._active is job:
                 return 0
             if len(self._queue) == 1:
                 self._hint_next_job()
             return self._queue.index(job) + 1
+
+    def _persist_queue_locked(self):
+        pending = ([self._active] if self._active and not self._active.get("result") else []) + self._queue
+        self._store.save(pending)
+
+    def restore_queue(self):
+        saved = self._store.load()
+        # Enqueue all restored items before any worker may consume and rewrite the journal.
+        with self._lock:
+            for item in saved:
+                self._counter += 1
+                item.update(id=self._counter, status="queued", started_at=None)
+                for key in ("paused", "pause_requested", "cancel_requested", "finished_at", "result", "error"):
+                    item.pop(key, None)
+                self._queue.append(item)
+            self._persist_queue_locked()
+            self._start_next_locked()
+        return len(saved)
 
     def update_job(self, session_id: str, progress: float, stage: str):
         with self._lock:
@@ -512,10 +540,16 @@ class JobQueue(CancellationSupport, PauseSupport):
                     with self._lock:
                         if job.get("cancel_requested"):
                             continue
+                        task = job["config_overrides"].get("_studio_task", {})
+                        if event == "done" and task.get("kind") == "replace":
+                            from studio import commit_replacement
+                            commit_replacement(CONFIG.PROJECTS_DIR / job["project_id"], task, data)
+                        if event == "done" and data.get("preview_url"):
+                            job["preview_url"] = data["preview_url"]
                         job["result"] = "ok" if event == "done" else "error"
                         if event != "done":
                             job["error"] = data.get("error") or data.get("message") or "Erro"
-                    if event == "done":
+                    if event == "done" and task.get("kind") not in ("preview", "preview_initial"):
                         _publish_to_library(job["project_id"])
                     sse_send(sid, event, data)
                     self._retire_worker_if_due()
@@ -535,6 +569,7 @@ class JobQueue(CancellationSupport, PauseSupport):
                 if len(self._done) > 1000:  # cursos inteiros na fila: guarda bastante
                     self._done = self._done[-1000:]
                 self._active = None
+                self._persist_queue_locked()
                 sse_queues.pop(job["session_id"], None)
                 self._start_next_locked()
 
@@ -574,6 +609,7 @@ class JobQueue(CancellationSupport, PauseSupport):
 
 
 job_queue = JobQueue()
+
 
 
 def _read_state(project_dir: Path) -> dict:
@@ -636,6 +672,8 @@ def _resume_unfinished_projects():
     resumed = 0
     for project_dir in all_projects:
         project_id = project_dir.name
+        if any(j["project_id"] == project_id and j["status"] in ("queued", "running") for j in job_queue.get_all_jobs()):
+            continue
         video_files = list((project_dir / "input").glob("*")) if (project_dir / "input").exists() else []
         if not video_files:
             continue  # upload never completed — nothing to resume
@@ -666,6 +704,9 @@ def _resume_unfinished_projects():
             except Exception:
                 pass
 
+        if overrides.get("_studio_task", {}).get("kind") == "preview_initial":
+            continue  # previews are not requests to dub the whole lesson
+
         session_id = f"{project_id}-resume-{int(time.time())}"
         job_queue.enqueue(session_id, project_id, filename, overrides)
         resumed += 1
@@ -677,15 +718,6 @@ def _resume_unfinished_projects():
 
 WARMUP_PATH = CONFIG.BASE_DIR / "data" / "warmup.json"
 
-if _IS_MAIN_PROCESS:
-    # Liga o worker JÁ, sem esperar o 1º upload: ele carrega os modelos na
-    # placa enquanto você escolhe os vídeos (o site mostra o progresso).
-    try:
-        WARMUP_PATH.unlink(missing_ok=True)
-    except OSError:
-        pass
-    job_queue._ensure_worker_alive()
-    _resume_unfinished_projects()
 
 
 # ── SSE helpers ──────────────────────────────────────────────────────
@@ -1035,6 +1067,61 @@ def delete_download(project_id):
     return _delete_library_projects([project_id])
 
 
+@app.route("/api/studio/<pid>")
+def studio_lesson(pid):
+    from studio import project_path
+    from utils import read_srt
+    try:
+        project = project_path(CONFIG.PROJECTS_DIR, pid)
+        cues = read_srt(project / "work/pt.srt")
+        if not cues:
+            raise ValueError("Não há falas traduzidas")
+        segments = project / "work/pt_segments"
+        editable = all((segments / f"{c.index:03d}.wav").exists() for c in cues)
+        return jsonify({"editable": editable, "cues": [{"index": c.index, "start": c.start, "end": c.end, "text": c.text} for c in cues]})
+    except (ValueError, OSError):
+        return jsonify({"error": "Esta aula não tem os materiais de edição. Gere-a novamente com esta versão para habilitar correções."}), 404
+
+
+@app.route("/api/studio/<pid>", methods=["POST"])
+def studio_generate(pid):
+    from studio import project_path, validate_task
+    try:
+        project = project_path(CONFIG.PROJECTS_DIR, pid)
+        data = request.get_json(silent=True) or {}
+        task = validate_task({"id": uuid.uuid4().hex, "kind": data.get("kind"), "cue": data.get("cue"), "text": data.get("text")})
+        if task["kind"] == "preview_initial":
+            raise ValueError("Use Gerar prévia na seleção de vídeos")
+        from utils import read_srt
+        cues = read_srt(project / "work/pt.srt")
+        if not any(c.index == task["cue"] for c in cues):
+            raise ValueError("Fala não encontrada")
+        if task["kind"] == "replace" and not all((project / "work/pt_segments" / f"{c.index:03d}.wav").is_file() for c in cues):
+            raise ValueError("Faltam segmentos; gere esta aula novamente para habilitar correções")
+        settings = json.loads((project / "job.json").read_text(encoding="utf-8"))
+        settings["_studio_task"] = task
+        sid = pid + "-studio-" + task["id"]
+        sse_queues[sid] = Queue(maxsize=500)
+        job_queue.enqueue(sid, pid, ("Prévia: " if task["kind"] == "preview" else "Corrigir fala: ") + _project_meta(pid).get("rel_path", pid), settings)
+        return jsonify({"session_id": sid})
+    except (ValueError, OSError, AttributeError) as error:
+        return jsonify({"error": str(error)}), 409
+
+
+@app.route("/api/storage", methods=["GET", "POST"])
+def storage_status():
+    from storage_tools import candidates, clean
+    with job_queue._lock:
+        # Include every queued project: a prefetch may already be working on it.
+        busy = {j["project_id"] for j in ([job_queue._active] if job_queue._active else []) + job_queue._queue}
+        if request.method == "POST":
+            if (request.get_json(silent=True) or {}).get("confirm") is not True:
+                return jsonify({"error": "Confirme a limpeza"}), 400
+            return jsonify(clean(CONFIG.PROJECTS_DIR, busy))
+        items = candidates(CONFIG.PROJECTS_DIR, busy)
+        return jsonify({"reclaimable_bytes": sum(i["bytes"] for i in items), "projects": len({i["project"] for i in items}), "busy_projects": len(busy)})
+
+
 @app.route("/api/queue/pause", methods=["POST"])
 def pause_queue():
     data = request.get_json(silent=True)
@@ -1096,6 +1183,8 @@ def start_pipeline():
         "MIN_CUE_GAP": float(data.get("min_cue_gap", 0.08)),
         "MAX_CUE_DURATION": float(data.get("max_cue_duration", 10.0)),
     }
+    if data.get("preview_only") is True:
+        config_overrides["_studio_task"] = {"kind": "preview_initial", "id": uuid.uuid4().hex}
     if data.get("reference_audio"):
         config_overrides["reference_audio_path"] = data["reference_audio"]
     voice_id = data.get("voice_id")
@@ -1400,6 +1489,28 @@ def get_config():
         "edge_voice": CONFIG.EDGE_TTS_VOICE,
         "vocal_separation": CONFIG.enable_vocal_separation,
     })
+
+
+if _IS_MAIN_PROCESS:
+    # Liga o worker JÁ, sem esperar o 1º upload: ele carrega os modelos na
+    # placa enquanto você escolhe os vídeos (o site mostra o progresso).
+    try:
+        WARMUP_PATH.unlink(missing_ok=True)
+    except OSError:
+        pass
+    job_queue._ensure_worker_alive()
+    try:
+        from studio import recover_commits
+        recover_commits(CONFIG.PROJECTS_DIR)
+        job_queue.restore_queue()
+    except (OSError, ValueError):
+        import shutil
+        journal = CONFIG.PROJECTS_DIR / ".queue.json"
+        if journal.exists():
+            shutil.copy2(journal, journal.with_name(".queue-recovery-" + str(int(time.time())) + ".json"))
+        job_queue.set_paused(True)
+        logger.exception("Fila salva inválida; cópia preservada e recuperação pausada")
+    _resume_unfinished_projects()
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ const http=require('node:http');
 const fs=require('node:fs');
 const path=require('node:path');
 async function smokeInterface(window,backend,setOrigin){
-  const responses={'/api/jobs':{jobs:[],pause:{paused:false,active_paused:false}},'/api/downloads':{videos:[]},'/api/playback':{lessons:{}},'/api/config':{},'/api/warmup':{state:'ready',steps:[]},'/api/gpu':{}};
+  const responses={'/api/jobs':{jobs:[],pause:{paused:false,active_paused:false}},'/api/downloads':{videos:[]},'/api/playback':{lessons:{}},'/api/storage':{reclaimable_bytes:1048576,projects:1,busy_projects:0},'/api/studio/smoke':{editable:true,cues:[{index:1,start:0,end:2,text:'Fala de teste'}]},'/api/config':{},'/api/warmup':{state:'ready',steps:[]},'/api/gpu':{}};
   const server=http.createServer((request,response)=>{
     const url=new URL(request.url,'http://127.0.0.1');
     if(url.pathname in responses){response.setHeader('Content-Type','application/json');response.end(JSON.stringify(responses[url.pathname]));return;}
@@ -28,6 +28,14 @@ async function smokeInterface(window,backend,setOrigin){
       applyQueuePause({paused:true,active_paused:true});drawQueue();
       if(document.getElementById('pauseQueue').textContent!=='Retomar fila'||document.getElementById('queuePauseNotice').hidden)throw new Error('Estado de pausa não foi exibido.');
       applyQueuePause({paused:false,active_paused:false});drawQueue();
+      for(const id of ['voicePreview','editLesson','storageTools','podMonitor'])if(!document.getElementById(id))throw new Error('Ferramenta ausente: '+id);
+      await openStudio('smoke');
+      let tool=document.querySelector('.studio-dialog');
+      if(!tool||tool.querySelector('textarea')?.value!=='Fala de teste')throw new Error('Editor de fala não abriu.');
+      tool.close();
+      await openStorage();tool=document.querySelector('.studio-dialog');
+      if(!tool||!tool.textContent.includes('estimados'))throw new Error('Limpeza não mostrou a estimativa.');tool.close();
+      await openPodMonitor();tool=document.querySelector('.studio-dialog');if(!tool)throw new Error('Painel RunPod não abriu.');tool.close();
       window.confirm=function(){throw new Error('Confirmação nativa inesperada.');};
       for(const action of [()=>removeLibraryFolder('Curso de teste'),()=>deleteDownload(allDownloads[0]),()=>cancelJobs(lastJobs,null,true)]){
         const pending=action();

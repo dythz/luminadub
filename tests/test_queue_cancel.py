@@ -37,3 +37,11 @@ class CancellationTests(unittest.TestCase):
             queue._active["result"] = "ok"
             self.assertEqual(queue.cancel_many(["active"]), [])
             self.assertFalse((Path(root) / "one").exists())
+
+    def test_cancelling_a_correction_does_not_hide_the_original_completed_lesson(self):
+        with tempfile.TemporaryDirectory() as root:
+            queue = Queue(root)
+            queue._active["config_overrides"] = {"_studio_task": {"kind": "replace", "id": "a" * 32}}
+            queue.cancel_many(["active"])
+            self.assertFalse((Path(root) / "one/cancelled.json").exists())
+            self.assertTrue((Path(root) / ("one/.studio-cancel-" + "a" * 32 + ".json")).exists())
