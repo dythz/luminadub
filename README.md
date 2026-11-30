@@ -22,7 +22,18 @@ Dublagem do inglês para português do Brasil com a voz do narrador. Aplicativo 
 
 O instalador prepara Python 3.11, PyTorch CUDA, FFmpeg e o modelo de voz. Escolha a pasta do ambiente em qualquer disco local. Python, modelos, caches e vídeos ficam nela; apenas pequenas preferências ficam no perfil do Windows.
 
-Windows 10/11 x64, NVIDIA com 12 GB de VRAM recomendada e pelo menos 15 GB livres para começar. Vídeos e modelos adicionais precisam de mais espaço. A primeira preparação exige internet. Nas próximas aberturas o ambiente é reutilizado.
+Windows 10/11 x64, NVIDIA com 6 GB de VRAM ou mais (12 GB recomendada) e pelo menos 15 GB livres para começar.
+
+O LuminaDub olha a placa e ajusta tudo sozinho:
+
+| VRAM | Perfil | Modelo de voz | O que muda |
+|---|---|---|---|
+| 6–10 GB (RTX 2060, 2070, 3050, 3070, 4060) | `gpu8` | Qwen3-TTS 0.6B (~2,6 GB) | voz um pouco menos natural, cabe na placa; modelos parados saem da memória |
+| 12 GB (RTX 3060) | `rtx3060` | Qwen3-TTS 1.7B (~4,5 GB) | descarrega modelos entre etapas, Whisper int8 |
+| 16–24 GB | `gpu24` | 1.7B | tudo carregado, 2 falas ao mesmo tempo |
+| 32 GB ou mais | `gpu48` | 1.7B | tudo carregado, 3 falas ao mesmo tempo |
+
+O instalador baixa só o modelo de voz da sua placa. Para forçar: `DUB_PROFILE=gpu8`, `DUB_QWEN_MODEL=1.7B` ou `DUB_QWEN_DTYPE=fp32`. Vídeos e modelos adicionais precisam de mais espaço. A primeira preparação exige internet. Nas próximas aberturas o ambiente é reutilizado.
 
 Transcrição com Faster-Whisper large-v3-turbo, voz com Faster-Qwen3-TTS, tradução com Opus-MT e separação com Demucs.
 

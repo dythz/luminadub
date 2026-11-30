@@ -15,7 +15,13 @@ function validateRoot(value, platform = process.platform) {
   return resolved;
 }
 
-function layout(root) {
+// Placas de até ~10 GB (RTX 2060, 3050, 3070, 4060...) usam o modelo de voz
+// menor (~2,6 GB em vez de ~4,5 GB), que cabe na memória. O motor escolhe o mesmo.
+function qwenSizeFor(memoryMb) {
+  return Number.isFinite(memoryMb) && memoryMb > 0 && memoryMb < 10500 ? '0.6B' : '1.7B';
+}
+
+function layout(root, qwenSize = '1.7B') {
   root = validateRoot(root);
   return {
     root,
@@ -26,7 +32,7 @@ function layout(root) {
     downloads: path.join(root, 'downloads'),
     cache: path.join(root, 'cache'),
     temp: path.join(root, 'temp'),
-    model: path.join(root, 'data', 'models', 'qwen3-tts', 'Qwen3-TTS-12Hz-1.7B-Base'),
+    model: path.join(root, 'data', 'models', 'qwen3-tts', `Qwen3-TTS-12Hz-${qwenSize === '0.6B' ? '0.6B' : '1.7B'}-Base`),
     manifest: path.join(root, 'install.json'),
     log: path.join(root, 'logs', 'installation.log'),
   };
@@ -97,8 +103,8 @@ function readJson(filename) {
 }
 
 function inspectInstallation(root, expectedRequirements) {
-  const locations = layout(root);
-  const manifest = readJson(locations.manifest);
+  const manifest = readJson(layout(root).manifest);
+  const locations = layout(root, manifest?.qwenModel);
   const missing = [];
   const present = filename => { try { return fs.statSync(filename).size > 0; } catch { return false; } };
   if (!present(locations.python)) missing.push('python');
@@ -108,4 +114,4 @@ function inspectInstallation(root, expectedRequirements) {
   return {ready:missing.length === 0, missing, manifest};
 }
 
-module.exports = {validateRoot, destinationRoot, layout, runtimeEnvironment, prepareDirectories, writeJsonAtomic, readJson, inspectInstallation};
+module.exports = {qwenSizeFor, validateRoot, destinationRoot, layout, runtimeEnvironment, prepareDirectories, writeJsonAtomic, readJson, inspectInstallation};

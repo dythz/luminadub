@@ -171,17 +171,19 @@ def _build_model(config: Config, use_fast: bool):
     # transformers repeats "Setting pad_token_id" per generate() — pure noise.
     logging.getLogger("qwen_tts").setLevel(logging.WARNING)
     hf_logging.set_verbosity_error()
-    logger.info(f"[QWEN] Loading {config.QWEN_TTS_MODEL} ({'CUDA graphs' if use_fast else 'transformers'})...")
+    from config import qwen_torch_dtype
+    dtype = qwen_torch_dtype(config) if config.DEVICE != "cpu" else torch.float32
+    logger.info(f"[QWEN] Loading {config.QWEN_TTS_MODEL} ({'CUDA graphs' if use_fast else 'transformers'}, {str(dtype).replace('torch.', '')})...")
     if use_fast:
         # Same weights, decode loop replayed as CUDA graphs: ~2x the
         # throughput of batched transformers generation on a 3060, less VRAM.
         from faster_qwen3_tts import FasterQwen3TTS
-        return FasterQwen3TTS.from_pretrained(config.QWEN_TTS_MODEL)
+        return FasterQwen3TTS.from_pretrained(config.QWEN_TTS_MODEL, dtype=dtype)
     from qwen_tts import Qwen3TTSModel
     return Qwen3TTSModel.from_pretrained(
         config.QWEN_TTS_MODEL,
         device_map="cuda:0",
-        dtype=torch.bfloat16,
+        dtype=dtype,
         # flash_attention_2 has no Windows wheels; sdpa is PyTorch's built-in fast path.
         attn_implementation="sdpa",
     )

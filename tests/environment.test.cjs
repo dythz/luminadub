@@ -53,3 +53,18 @@ test('installation state detects interruption, changed requirements, and a moved
   assert.deepEqual(inspectInstallation(moved,'version-a').missing,['python']);
   assert.equal(readJson(path.join(scratch,'nonexistent')),null);
 });
+
+test('placas de ate ~10 GB recebem o modelo de voz menor', () => {
+  const {qwenSizeFor} = require('../app/environment.cjs');
+  assert.equal(qwenSizeFor(6144), '0.6B');   // RTX 2060
+  assert.equal(qwenSizeFor(8192), '0.6B');   // RTX 2060 Super / 3070 / 4060
+  assert.equal(qwenSizeFor(12288), '1.7B');  // RTX 3060 12 GB
+  assert.equal(qwenSizeFor(undefined), '1.7B');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lumina-qwen-'));
+  const small = layout(root, '0.6B');
+  assert.match(small.model, /Qwen3-TTS-12Hz-0\.6B-Base$/);
+  writeJsonAtomic(small.manifest, {complete:true, requirementsHash:'h', qwenModel:'0.6B'});
+  fs.mkdirSync(path.join(small.model, 'speech_tokenizer'), {recursive:true});
+  for (const f of ['model.safetensors', 'speech_tokenizer/config.json', 'speech_tokenizer/model.safetensors']) fs.writeFileSync(path.join(small.model, f), 'x');
+  assert.ok(!inspectInstallation(root, 'h').missing.includes('model'));
+});

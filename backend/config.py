@@ -3,7 +3,20 @@ from pathlib import Path
 from dataclasses import dataclass, field
 
 _BASE = Path(os.environ.get("APP_BASE_DIR", str(Path(__file__).parent)))
-_QWEN_LOCAL = str(_BASE / "data" / "models" / "qwen3-tts" / "Qwen3-TTS-12Hz-1.7B-Base")
+_QWEN_DIR = _BASE / "data" / "models" / "qwen3-tts"
+_QWEN_LOCAL = str(_QWEN_DIR / "Qwen3-TTS-12Hz-1.7B-Base")
+QWEN_SIZES = ("1.7B", "0.6B")
+
+
+def qwen_model_for(size: str) -> str:
+    """Pasta local do modelo de voz desse tamanho; se não tiver, a outra que
+    estiver instalada; se nenhuma, o id do Hugging Face (baixa sozinho)."""
+    order = [size] + [s for s in QWEN_SIZES if s != size]
+    for s in order:
+        local = _QWEN_DIR / f"Qwen3-TTS-12Hz-{s}-Base"
+        if (local / "model.safetensors").exists():
+            return str(local)
+    return f"Qwen/Qwen3-TTS-12Hz-{size}-Base"
 
 @dataclass
 class Config:
@@ -89,6 +102,13 @@ class Config:
     QWEN_LANGUAGE: str = "portuguese"
     # "faster" = faster-qwen3-tts (CUDA graphs, ~2x faster); "transformers" = plain qwen-tts.
     QWEN_BACKEND: str = "faster"
+    # "1.7B" = voz mais natural (~4,5 GB na placa); "0.6B" = ~2,6 GB, cabe
+    # em placas de 6-8 GB. Na 3060 o 0.6B é só ~8% mais rápido (medido).
+    QWEN_MODEL_SIZE: str = "1.7B"
+    # "auto"/"bf16" = bfloat16. "fp32" = mais memória, opção para placas
+    # antigas (RTX 20/GTX 16) se o bfloat16 ficar lento nelas. float16 NÃO
+    # serve: o Qwen3-TTS estoura em fp16 (testado: erro na placa).
+    QWEN_DTYPE: str = "auto"
     QWEN_BATCH_SIZE: int = 8
     # Also cap total characters per batch (VRAM scales with output length).
     QWEN_BATCH_CHARS: int = 10000
@@ -188,6 +208,17 @@ class Config:
         par = os.environ.get("DUB_QWEN_PARALLEL", "").strip()
         if par.isdigit() and int(par) >= 1:
             self.QWEN_PARALLEL = int(par)
+        #   set "DUB_QWEN_MODEL=1.7B"  -> força o modelo de voz grande
+        size = os.environ.get("DUB_QWEN_MODEL", "").strip().upper()
+        if size in QWEN_SIZES:
+            self.QWEN_MODEL_SIZE = size
+        dtype = os.environ.get("DUB_QWEN_DTYPE", "").strip().lower()
+        if dtype in ("auto", "bf16", "fp32"):
+            self.QWEN_DTYPE = dtype
+        if os.environ.get("DUB_QWEN_MODEL_PATH"):
+            self.QWEN_TTS_MODEL = os.environ["DUB_QWEN_MODEL_PATH"]
+        else:
+            self.QWEN_TTS_MODEL = qwen_model_for(self.QWEN_MODEL_SIZE)
 
     def ensure_dirs(self):
         self.PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
@@ -198,6 +229,23 @@ class Config:
 # Only keys the web UI doesn't send per job belong here — anything the UI sends
 # (tts_engine, translation engine, cue sizes...) overrides the profile anyway.
 PROFILES: dict[str, dict] = {
+    # 6-10GB (RTX 2060/2060 Super/2070/2080, 3050, 3060 Ti/3070, 4060).
+    # O Qwen 1.7B (~4,5 GB) não cabe junto do resto numa placa de 6 GB, então
+    # usa o 0.6B (~2,6 GB), com a voz um pouco menos natural. Tudo que não
+    # está em uso sai da placa.
+    "gpu8": {
+        "MAX_VRAM_MB": 7500,
+        "QWEN_MODEL_SIZE": "0.6B",
+        "EVICT_IDLE_MODELS": True,
+        "QWEN_BATCH_CHARS": 240,
+        "WHISPER_COMPUTE_TYPE": "int8_float16",
+        "WHISPER_BEAM_SIZE": 1,
+        "OLLAMA_UNLOAD_AFTER": True,
+        "ALWAYS_WARM_MODELS": ["qwen3-tts", "qwen3-accent", "demucs", "translation"],
+        "QWEN_PRELOAD": False,
+        "QWEN_PARALLEL": 1,
+        "PIPELINE_OVERLAP": False,
+    },
     # RTX 3060 12GB, local. All models cached together plus Qwen generating 8
     # long cues at once went past 12GB and spilled into (slow) system RAM, so
     # idle models are freed per stage and Qwen batches are capped by text size.
@@ -287,7 +335,9 @@ def detect_profile() -> tuple[str, int, str]:
         _detected = ("cpu", 0, "CPU")
         return _detected
     # Margens: uma "12GB" reporta ~12288MB, uma "24GB" ~24564MB, etc.
-    if vram_mb < 14000:
+    if vram_mb < 10500:
+        profile = "gpu8"
+    elif vram_mb < 14000:
         profile = "rtx3060"
     elif vram_mb < 30000:
         profile = "gpu24"
@@ -295,6 +345,13 @@ def detect_profile() -> tuple[str, int, str]:
         profile = "gpu48"
     _detected = (profile, vram_mb, name)
     return _detected
+
+
+def qwen_torch_dtype(config: "Config"):
+    """dtype do Qwen: bfloat16, ou float32 se pedido (DUB_QWEN_DTYPE=fp32).
+    float16 fica de fora de propósito: o modelo gera NaN e trava a placa."""
+    import torch
+    return torch.float32 if (config.QWEN_DTYPE or "").lower() == "fp32" else torch.bfloat16
 
 
 def _log_profile_once(profile: str, gpu_name, vram_mb, auto: bool) -> None:

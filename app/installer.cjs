@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const {layout, prepareDirectories, runtimeEnvironment, readJson, writeJsonAtomic} = require('./environment.cjs');
+const {layout, qwenSizeFor, prepareDirectories, runtimeEnvironment, readJson, writeJsonAtomic} = require('./environment.cjs');
 const {run, inspectSystem} = require('./system.cjs');
 const {getJson, getText, download} = require('./download.cjs');
 
@@ -55,8 +55,9 @@ class Installer {
     let locations;
     let stepIndex = 0;
     try {
-      locations = layout(root);
       const system = await inspectSystem(root);
+      const qwenSize = qwenSizeFor(system.gpu?.memoryMb);
+      locations = layout(root, qwenSize);
       if (system.platform !== 'win32' || system.arch !== 'x64') throw new Error('Esta versão precisa do Windows 64 bits.');
       if (system.freeGb !== null && system.freeGb < 15) throw new Error('Há menos de 15 GB livres no disco escolhido. Selecione outra pasta.');
       prepareDirectories(root);
@@ -144,12 +145,12 @@ class Installer {
           'import huggingface_hub.file_download as fd',
           'fd.are_symlinks_supported = lambda *a, **kw: False',
           'from huggingface_hub import snapshot_download',
-          'snapshot_download("Qwen/Qwen3-TTS-12Hz-1.7B-Base", local_dir=sys.argv[1])',
+          `snapshot_download("Qwen/Qwen3-TTS-12Hz-${qwenSize}-Base", local_dir=sys.argv[1])`,
         ].join('\n');
         await execute(locations.python, ['-c', python, locations.model]);
       });
       if (this.cancelled) throw new Error('Instalação interrompida.');
-      writeJsonAtomic(locations.manifest, {schema:1, complete:true, requirementsHash:hash, installedAt:new Date().toISOString(), python:'3.11', torch:'2.7.1+cu126'});
+      writeJsonAtomic(locations.manifest, {schema:1, complete:true, requirementsHash:hash, installedAt:new Date().toISOString(), qwenModel:qwenSize, python:'3.11', torch:'2.7.1+cu126'});
       this.emit({state:'ready', root, steps, percent:100});
       return {root};
     } catch (error) {
