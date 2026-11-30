@@ -39,6 +39,19 @@ function showQualities(qualities, gpu) {
     ? 'Estimativa para a sua placa. O primeiro vídeo leva ~1 min a mais (carrega os modelos). Dá para trocar depois por esta mesma tela.'
     : 'Sem placa NVIDIA a dublagem roda na CPU: funciona, mas cada vídeo pode levar mais de uma hora.';
 }
+// Depois de atualizar: diz qual modelo de voz serve para esta placa.
+function showReview(qualities, gpu) {
+  const installed = qualities.find(option => option.id === installedQuality);
+  const best = qualities.find(option => option.recommended && option.fits);
+  const name = gpu ? gpu.name.replace(/^NVIDIA\s+(GeForce\s+)?/i, '') : 'seu computador';
+  let text;
+  if (installed && !installed.fits && best) text = `A voz instalada não cabe na memória da ${name}. Baixe a "${best.title}" (${minutes(best)} por vídeo de 5 min) para dublar sem travar.`;
+  else if (best && best.id !== installedQuality) text = `Para a ${name}, o indicado é "${best.title}" (${minutes(best)} por vídeo de 5 min). Você pode baixar agora ou continuar com a voz atual.`;
+  else text = `Sua voz atual já é a indicada para a ${name} (${installed ? minutes(installed) : ''} por vídeo de 5 min). É só abrir o LuminaDub.`;
+  $('review-text').textContent = text;
+  $('review-banner').hidden = false;
+  if (best && installed && !installed.fits) { quality = best.id; showQualities(qualities, gpu); updateAction(); }
+}
 function updateAction() {
   if (state === 'installing' || busy) return;
   const changing = setupReady && installedQuality && quality && quality !== installedQuality;
@@ -160,6 +173,7 @@ async function init() {
     setRoot(setup.root); showSystem(setup.system); showSteps(setup.steps);
     setupReady = setup.ready; installedQuality = setup.installedQuality;
     showQualities(setup.qualities, setup.system.gpu); state = 'idle'; updateAction();
+    if (setup.reviewVoice) showReview(setup.qualities, setup.system.gpu);
     if (setup.progress) onProgress(setup.progress);
   } catch (error) { onProgress({state:'error',message:error.message}); }
 }

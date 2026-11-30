@@ -151,7 +151,7 @@ class Installer {
         await execute(locations.python, ['-c', python, locations.model]);
       });
       if (this.cancelled) throw new Error('Instalação interrompida.');
-      writeJsonAtomic(locations.manifest, {schema:1, complete:true, requirementsHash:hash, installedAt:new Date().toISOString(), qwenModel:qwenSize, python:'3.11', torch:'2.7.1+cu126'});
+      writeJsonAtomic(locations.manifest, {schema:1, complete:true, requirementsHash:hash, installedAt:new Date().toISOString(), qwenModel:qwenSize, qualityReviewed:true, python:'3.11', torch:'2.7.1+cu126'});
       this.emit({state:'ready', root, steps, percent:100});
       return {root};
     } catch (error) {

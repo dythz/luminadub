@@ -1,3 +1,8 @@
+# LuminaDub 0.4.0 Beta 5
+
+- Depois de atualizar, o LuminaDub abre uma vez na tela **Qualidade da voz** com um aviso: mostra a placa, o modelo de voz indicado para ela e quanto tempo leva um vídeo de 5 minutos.
+- Se a voz instalada não cabe na memória da placa (ex.: RTX 2060 de 6 GB com o modelo 1.7B), o aviso já seleciona a **Mais leve** para baixar. Se a voz atual já é a indicada, é só abrir.
+
 # LuminaDub 0.4.0 Beta 4
 
 - Instalação: nova etapa **Qualidade da voz**. O instalador reconhece a placa (de GTX 10 até RTX 50 e placas de nuvem) e mostra quanto tempo leva para dublar um vídeo de 5 minutos em cada opção.

@@ -216,7 +216,7 @@ async function start() {
     try {if (!saved) throw new Error('Conexão não encontrada.');await openRemote({url:saved.origin,token:saved.token});}
     catch {await showConnections();}
   }
-  else if (inspectInstallation(activeRoot, requirementsHash(backend)).ready) {
+  else if (inspectInstallation(activeRoot, requirementsHash(backend)).ready && inspectInstallation(activeRoot).manifest?.qualityReviewed === true) {
     try { await openBackend(); } catch { /* installer screen already displays the recoverable startup error */ }
   }
   else await window.loadFile(installerPath);
@@ -263,7 +263,7 @@ function registerIpc() {
   ipcMain.handle('setup:get', async event => {
     trusted(event);
     const system = await inspectSystem(activeRoot), installation = inspectInstallation(activeRoot,requirementsHash(backend));
-    return {root:activeRoot,system,qualities:qualityOptions(system.gpu),installedQuality:installation.manifest?.complete ? (installation.manifest.qwenModel || '1.7B') : null,steps:STEPS,progress:lastProgress,ready:installation.ready};
+    return {root:activeRoot,system,qualities:qualityOptions(system.gpu),installedQuality:installation.manifest?.complete ? (installation.manifest.qwenModel || '1.7B') : null,reviewVoice:installation.ready && installation.manifest?.qualityReviewed !== true,steps:STEPS,progress:lastProgress,ready:installation.ready};
   });
   ipcMain.handle('setup:choose-folder', async event => {
     trusted(event);
@@ -290,6 +290,9 @@ function registerIpc() {
   });
   ipcMain.handle('setup:open-app', async event => {
     trusted(event);
+    // Opening the app from this screen means the voice quality was seen.
+    const manifestPath = layout(activeRoot).manifest, manifest = readJson(manifestPath);
+    if (manifest?.complete && manifest.qualityReviewed !== true) writeJsonAtomic(manifestPath, {...manifest, qualityReviewed:true});
     try { await openBackend(); return {ok:true}; } catch (error) { return {ok:false,error:error.message}; }
   });
   ipcMain.handle('setup:shortcut', event => {

@@ -22,3 +22,5 @@
 .with-quality .card-description,.with-quality .environment-summary{display:none}
 .with-quality .destination{margin-top:16px}
 .with-quality .machine{margin-top:14px}
+.review-banner{display:flex;flex-direction:column;gap:3px;border-color:#7fe0b540;background:#7fe0b50a;color:#bfe9d4}
+.review-banner strong{font-weight:500;color:#e6fff3}
