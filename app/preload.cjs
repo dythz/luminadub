@@ -3,7 +3,7 @@ const {contextBridge, ipcRenderer} = require('electron');
 contextBridge.exposeInMainWorld('luminadub', Object.freeze({
   getSetup:() => ipcRenderer.invoke('setup:get'),
   chooseFolder:() => ipcRenderer.invoke('setup:choose-folder'),
-  install:root => ipcRenderer.invoke('setup:install', root),
+  install:(root, quality) => ipcRenderer.invoke('setup:install', root, quality),
   openApp:() => ipcRenderer.invoke('setup:open-app'),
   createShortcut:() => ipcRenderer.invoke('setup:shortcut'),
   openLogs:() => ipcRenderer.invoke('setup:logs'),

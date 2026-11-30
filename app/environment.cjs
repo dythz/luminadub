@@ -53,6 +53,9 @@ function runtimeEnvironment(root, parent = process.env) {
   for (const key of ['PYTHONHOME', 'PYTHONPATH', 'PYTHONSTARTUP', 'VIRTUAL_ENV', 'CONDA_PREFIX', 'PIP_TARGET', 'PIP_PREFIX', 'PIP_USER', 'PIP_REQUIRE_VIRTUALENV']) delete portableEnv[key];
   const pathKey = Object.keys(portableEnv).find(key => key.toLowerCase() === 'path') || 'PATH';
   portableEnv[pathKey] = [locations.ffmpegBin, path.dirname(locations.python), path.join(path.dirname(locations.python), 'Scripts'), portableEnv[pathKey] || ''].join(path.delimiter);
+  // A qualidade de voz escolhida na instalação vale para o motor também.
+  const installed = readJson(locations.manifest)?.qwenModel;
+  if (installed === '0.6B' || installed === '1.7B') portableEnv.DUB_QWEN_MODEL = installed;
   return Object.assign(portableEnv, {
     APP_BASE_DIR: locations.root,
     HF_HOME: path.join(locations.cache, 'huggingface'),

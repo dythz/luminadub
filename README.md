@@ -33,7 +33,7 @@ O LuminaDub olha a placa e ajusta tudo sozinho:
 | 16–24 GB | `gpu24` | 1.7B | tudo carregado, 2 falas ao mesmo tempo |
 | 32 GB ou mais | `gpu48` | 1.7B | tudo carregado, 3 falas ao mesmo tempo |
 
-O instalador baixa só o modelo de voz da sua placa. Para forçar: `DUB_PROFILE=gpu8`, `DUB_QWEN_MODEL=1.7B` ou `DUB_QWEN_DTYPE=fp32`. Vídeos e modelos adicionais precisam de mais espaço. A primeira preparação exige internet. Nas próximas aberturas o ambiente é reutilizado.
+Na instalação, a tela **Qualidade da voz** mostra a sua placa, quanto tempo leva um vídeo de 5 minutos em cada opção e deixa você escolher entre **Voz melhor** (1.7B) e **Mais leve** (0.6B). Só o modelo escolhido é baixado. Para forçar: `DUB_PROFILE=gpu8`, `DUB_QWEN_MODEL=1.7B` ou `DUB_QWEN_DTYPE=fp32`. Vídeos e modelos adicionais precisam de mais espaço. A primeira preparação exige internet. Nas próximas aberturas o ambiente é reutilizado.
 
 Transcrição com Faster-Whisper large-v3-turbo, voz com Faster-Qwen3-TTS, tradução com Opus-MT e separação com Demucs.
 

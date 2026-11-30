@@ -6,6 +6,46 @@ let selectedRoot = '';
 let state = 'checking';
 let busy = false;
 let canInstall = false;
+let quality = null;
+let installedQuality = null;
+let setupReady = false;
+function minutes(option) { return `${option.low}–${option.high} min`; }
+function showQualities(qualities, gpu) {
+  if (!qualities?.length) { $('quality').hidden = true; return; }
+  $('quality').hidden = false;
+  document.querySelector('.configuration').classList.add('with-quality');
+  $('quality-gpu').textContent = gpu ? gpu.name.replace(/^NVIDIA\s+/i, '') : 'CPU';
+  const usable = qualities.filter(option => option.fits);
+  if (!quality || !usable.some(option => option.id === quality)) {
+    const keep = installedQuality && usable.some(option => option.id === installedQuality);
+    quality = keep ? installedQuality : (usable.find(option => option.recommended) || usable[0])?.id;
+  }
+  $('quality-options').replaceChildren(...qualities.map(option => {
+    const button = document.createElement('button');
+    button.type = 'button'; button.className = 'quality-option'; button.setAttribute('role','radio');
+    button.setAttribute('aria-checked', String(option.id === quality)); button.disabled = !option.fits;
+    const top = document.createElement('span'); top.className = 'quality-top'; top.textContent = option.title;
+    if (option.recommended) { const badge = document.createElement('span'); badge.className = 'quality-badge'; badge.textContent = 'RECOMENDADO'; top.append(badge); }
+    const detail = document.createElement('span'); detail.className = 'quality-detail'; detail.textContent = option.detail;
+    const time = document.createElement('span'); time.className = 'quality-time'; time.textContent = minutes(option);
+    const small = document.createElement('small'); small.textContent = 'por vídeo de 5 min'; time.append(small);
+    const meta = document.createElement('span'); meta.className = 'quality-meta'; meta.textContent = `Qwen3-TTS ${option.id} · ${option.size}`;
+    button.append(top, detail, time, meta);
+    if (option.note) { const warn = document.createElement('span'); warn.className = 'quality-warn'; warn.textContent = option.note; button.append(warn); }
+    button.addEventListener('click', () => { if (state === 'installing' || busy) return; quality = option.id; showQualities(qualities, gpu); updateAction(); });
+    return button;
+  }));
+  $('quality-note').textContent = gpu
+    ? 'Estimativa para a sua placa. O primeiro vídeo leva ~1 min a mais (carrega os modelos). Dá para trocar depois por esta mesma tela.'
+    : 'Sem placa NVIDIA a dublagem roda na CPU: funciona, mas cada vídeo pode levar mais de uma hora.';
+}
+function updateAction() {
+  if (state === 'installing' || busy) return;
+  const changing = setupReady && installedQuality && quality && quality !== installedQuality;
+  state = setupReady && !changing ? 'ready' : 'idle';
+  $('action-label').textContent = state === 'ready' ? 'Abrir o LuminaDub' : changing ? 'Baixar esta qualidade de voz' : 'Preparar este ambiente';
+  $('shortcut-option').hidden = state !== 'ready';
+}
 const formatGb = value => `${Math.round(value).toLocaleString('pt-BR')} GB`;
 function showSystem(system) {
   $('gpu-name').textContent = system.gpu ? system.gpu.name : 'Sem GPU NVIDIA — a dublagem usará a CPU';
@@ -15,7 +55,6 @@ function showSystem(system) {
   $('disk-symbol').textContent = system.freeGb !== null && system.freeGb < 15 ? '!' : '✓';
   const warnings = [];
   if (!system.gpu) warnings.push('Sem placa NVIDIA, o processamento funciona na CPU, mas pode ser bem lento.');
-  else if (system.gpu.memoryMb < 8000) warnings.push('A placa tem menos de 8 GB de VRAM. Vídeos maiores podem exigir a CPU.');
   if (system.freeGb !== null && system.freeGb < 15) warnings.push('Escolha um disco com pelo menos 15 GB livres.');
   if (system.platform !== 'win32' || system.arch !== 'x64') warnings.push('Esta versão precisa de Windows 64 bits.');
   $('machine-warning').textContent = warnings.join(' ');
@@ -55,7 +94,7 @@ function onProgress(update) {
     if (update.total) $('progress-detail').textContent = `${Math.round(update.received / 1024 ** 2)} / ${Math.round(update.total / 1024 ** 2)} MB baixados`;
     else if (update.message) $('progress-detail').textContent = update.message;
   } else if (update.state === 'ready') {
-    state = 'ready';
+    state = 'ready'; setupReady = true; if (quality) installedQuality = quality;
     $('progress-area').hidden = true; $('step-list').hidden = true; $('error-area').hidden = true;
     $('complete-area').hidden = false; $('shortcut-option').hidden = false;
     $('primary-action').disabled = false; $('choose-folder').disabled = false;
@@ -78,9 +117,8 @@ $('choose-folder').addEventListener('click',async () => {
     if (!choice) return;
     setRoot(choice.root); showSystem(choice.system);
     $('complete-area').hidden = true; $('error-area').hidden = true; $('step-list').hidden = true;
-    state = choice.ready ? 'ready' : 'idle';
-    $('action-label').textContent = choice.ready ? 'Abrir o LuminaDub' : 'Preparar este ambiente';
-    $('shortcut-option').hidden = !choice.ready;
+    setupReady = choice.ready; installedQuality = choice.installedQuality; quality = null;
+    showQualities(choice.qualities, choice.system.gpu); state = 'idle'; updateAction();
   } catch (error) { onProgress({state:'error',message:error.message}); }
 });
 $('primary-action').addEventListener('click',async () => {
@@ -95,7 +133,7 @@ $('primary-action').addEventListener('click',async () => {
       if (!result.ok) throw new Error(result.error);
     } else {
       $('choose-folder').disabled = true;
-      const result = await bridge.install(selectedRoot);
+      const result = await bridge.install(selectedRoot, quality);
       if (!result.ok) throw new Error(result.error);
     }
   } catch (error) { onProgress({state:'error',message:error.message}); }
@@ -106,7 +144,11 @@ async function init() {
   if (!bridge) {
     $('preview-banner').hidden = false;
     setRoot('D:\\LuminaDub');
-    showSystem({platform:'win32',arch:'x64',gpu:{name:'Placa NVIDIA · exemplo',memoryMb:12288},freeGb:null});
+    const gpu = {name:'NVIDIA GeForce RTX 2060',memoryMb:6144};
+    showSystem({platform:'win32',arch:'x64',gpu,freeGb:null});
+    showQualities([
+      {id:'1.7B',title:'Voz melhor',detail:'Mais natural e parecida com o narrador.',size:'4,5 GB na placa',low:6,high:9,recommended:false,fits:false,note:'Não cabe na memória desta placa.'},
+      {id:'0.6B',title:'Mais leve',detail:'Um pouco mais rápida, voz um pouco menos natural.',size:'2,6 GB na placa',low:6,high:8,recommended:true,fits:true,note:''}], gpu);
     $('disk-space').textContent = 'A verificação acontece dentro do aplicativo';
     $('primary-action').disabled = true; $('choose-folder').disabled = true;
     $('action-label').textContent = 'Prévia do instalador';
@@ -116,7 +158,8 @@ async function init() {
   try {
     const setup = await bridge.getSetup();
     setRoot(setup.root); showSystem(setup.system); showSteps(setup.steps);
-    state = setup.ready ? 'ready' : 'idle'; $('action-label').textContent = setup.ready ? 'Abrir o LuminaDub' : 'Preparar este ambiente';
+    setupReady = setup.ready; installedQuality = setup.installedQuality;
+    showQualities(setup.qualities, setup.system.gpu); state = 'idle'; updateAction();
     if (setup.progress) onProgress(setup.progress);
   } catch (error) { onProgress({state:'error',message:error.message}); }
 }

@@ -11,6 +11,7 @@ const net = require('node:net');
 const {spawn} = require('node:child_process');
 const {pathToFileURL} = require('node:url');
 const {Installer, STEPS, requirementsHash} = require('./installer.cjs');
+const {qualityOptions} = require('./gpu-catalog.cjs');
 const {layout, validateRoot, destinationRoot, prepareDirectories, runtimeEnvironment, inspectInstallation, readJson, writeJsonAtomic} = require('./environment.cjs');
 const {inspectSystem, run} = require('./system.cjs');
 
@@ -261,7 +262,8 @@ function registerIpc() {
   ipcMain.handle('connection:guide',event=>{trustedConnection(event);return shell.openExternal('https://github.com/dythz/luminadub/blob/main/runpod/GUIA.md');});
   ipcMain.handle('setup:get', async event => {
     trusted(event);
-    return {root:activeRoot,system:await inspectSystem(activeRoot),steps:STEPS,progress:lastProgress,ready:inspectInstallation(activeRoot,requirementsHash(backend)).ready};
+    const system = await inspectSystem(activeRoot), installation = inspectInstallation(activeRoot,requirementsHash(backend));
+    return {root:activeRoot,system,qualities:qualityOptions(system.gpu),installedQuality:installation.manifest?.complete ? (installation.manifest.qwenModel || '1.7B') : null,steps:STEPS,progress:lastProgress,ready:installation.ready};
   });
   ipcMain.handle('setup:choose-folder', async event => {
     trusted(event);
@@ -272,16 +274,17 @@ function registerIpc() {
     const isEnvironment = fs.existsSync(path.join(selected, 'install.json'));
     const root = destinationRoot(selected, isEnvironment);
     remember(root);
-    return {root,system:await inspectSystem(root),ready:inspectInstallation(root, requirementsHash(backend)).ready};
+    const system = await inspectSystem(root), installation = inspectInstallation(root, requirementsHash(backend));
+    return {root,system,qualities:qualityOptions(system.gpu),installedQuality:installation.manifest?.complete ? (installation.manifest.qwenModel || '1.7B') : null,ready:installation.ready};
   });
-  ipcMain.handle('setup:install', async (event, root) => {
+  ipcMain.handle('setup:install', async (event, root, quality) => {
     trusted(event);
     if (opening) return {ok:false,error:'O aplicativo já está iniciando.'};
     try {
       // Accept only the path selected through the trusted dialog, never arbitrary renderer input.
       if (root !== activeRoot) throw new Error('Escolha a pasta pelo botão Alterar.');
       remember(root);
-      await installer.install(root);
+      await installer.install(root, typeof quality === 'string' ? quality : undefined);
       return {ok:true};
     } catch (error) { return {ok:false,error:error.message}; }
   });

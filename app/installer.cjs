@@ -2,8 +2,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const {layout, qwenSizeFor, prepareDirectories, runtimeEnvironment, readJson, writeJsonAtomic} = require('./environment.cjs');
+const {layout, prepareDirectories, runtimeEnvironment, readJson, writeJsonAtomic} = require('./environment.cjs');
 const {run, inspectSystem} = require('./system.cjs');
+const {validQuality} = require('./gpu-catalog.cjs');
 const {getJson, getText, download} = require('./download.cjs');
 
 const STEPS = [
@@ -48,7 +49,7 @@ class Installer {
       else child.kill();
     }
   }
-  async install(root) {
+  async install(root, quality) {
     if (this.running) throw new Error('Já existe uma instalação em andamento.');
     this.running = true;
     this.cancelled = false;
@@ -56,7 +57,7 @@ class Installer {
     let stepIndex = 0;
     try {
       const system = await inspectSystem(root);
-      const qwenSize = qwenSizeFor(system.gpu?.memoryMb);
+      const qwenSize = validQuality(quality, system.gpu);
       locations = layout(root, qwenSize);
       if (system.platform !== 'win32' || system.arch !== 'x64') throw new Error('Esta versão precisa do Windows 64 bits.');
       if (system.freeGb !== null && system.freeGb < 15) throw new Error('Há menos de 15 GB livres no disco escolhido. Selecione outra pasta.');

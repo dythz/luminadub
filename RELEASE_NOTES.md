@@ -1,3 +1,9 @@
+# LuminaDub 0.4.0 Beta 4
+
+- Instalação: nova etapa **Qualidade da voz**. O instalador reconhece a placa (de GTX 10 até RTX 50 e placas de nuvem) e mostra quanto tempo leva para dublar um vídeo de 5 minutos em cada opção.
+- **Voz melhor** (Qwen3-TTS 1.7B) ou **Mais leve** (0.6B). A recomendada vem marcada; opções que não cabem na memória da placa ficam bloqueadas, e placas de 8 GB recebem aviso quando escolhem a voz melhor.
+- A escolha vale para o motor também, e dá para trocar depois pela mesma tela (baixa só o modelo novo).
+
 # LuminaDub 0.4.0 Beta 3
 
 - Placas de 6 a 10 GB (RTX 2060, 2070, 3050, 3070, 4060): novo perfil `gpu8`, escolhido sozinho pela memória da placa.
