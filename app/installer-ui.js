@@ -45,12 +45,11 @@ function showReview(qualities, gpu) {
   const best = qualities.find(option => option.recommended && option.fits);
   const name = gpu ? gpu.name.replace(/^NVIDIA\s+(GeForce\s+)?/i, '') : 'seu computador';
   let text;
-  if (installed && !installed.fits && best) text = `A voz instalada não cabe na memória da ${name}. Baixe a "${best.title}" (${minutes(best)} por vídeo de 5 min) para dublar sem travar.`;
+  if (installed && installed.roomy === false && best) text = `A voz instalada usa mais memória do que a ${name} tem folga. O indicado é "${best.title}" (${minutes(best)} por vídeo de 5 min), mas você pode continuar com a atual.`;
   else if (best && best.id !== installedQuality) text = `Para a ${name}, o indicado é "${best.title}" (${minutes(best)} por vídeo de 5 min). Você pode baixar agora ou continuar com a voz atual.`;
   else text = `Sua voz atual já é a indicada para a ${name} (${installed ? minutes(installed) : ''} por vídeo de 5 min). É só abrir o LuminaDub.`;
   $('review-text').textContent = text;
   $('review-banner').hidden = false;
-  if (best && installed && !installed.fits) { quality = best.id; showQualities(qualities, gpu); updateAction(); }
 }
 function updateAction() {
   if (state === 'installing' || busy) return;
@@ -160,7 +159,7 @@ async function init() {
     const gpu = {name:'NVIDIA GeForce RTX 2060',memoryMb:6144};
     showSystem({platform:'win32',arch:'x64',gpu,freeGb:null});
     showQualities([
-      {id:'1.7B',title:'Voz melhor',detail:'Mais natural e parecida com o narrador.',size:'4,5 GB na placa',low:6,high:9,recommended:false,fits:false,note:'Não cabe na memória desta placa.'},
+      {id:'1.7B',title:'Voz melhor',detail:'Mais natural e parecida com o narrador.',size:'4,5 GB na placa',low:6,high:9,recommended:false,fits:true,roomy:false,note:'Pouca memória nesta placa: pode ficar lenta ou travar.'},
       {id:'0.6B',title:'Mais leve',detail:'Um pouco mais rápida, voz um pouco menos natural.',size:'2,6 GB na placa',low:6,high:8,recommended:true,fits:true,note:''}], gpu);
     $('disk-space').textContent = 'A verificação acontece dentro do aplicativo';
     $('primary-action').disabled = true; $('choose-folder').disabled = true;

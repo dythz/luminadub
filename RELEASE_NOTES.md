@@ -1,12 +1,16 @@
+# LuminaDub 0.4.0 Beta 6
+
+- Qualidade da voz: nenhuma opção fica bloqueada. Em placas com pouca memória a **Voz melhor** pode ser escolhida, com o aviso de que pode ficar lenta ou travar.
+
 # LuminaDub 0.4.0 Beta 5
 
 - Depois de atualizar, o LuminaDub abre uma vez na tela **Qualidade da voz** com um aviso: mostra a placa, o modelo de voz indicado para ela e quanto tempo leva um vídeo de 5 minutos.
-- Se a voz instalada não cabe na memória da placa (ex.: RTX 2060 de 6 GB com o modelo 1.7B), o aviso já seleciona a **Mais leve** para baixar. Se a voz atual já é a indicada, é só abrir.
+- Se a voz instalada usa mais memória do que a placa tem folga (ex.: RTX 2060 de 6 GB com o modelo 1.7B), o aviso indica a **Mais leve**, mas a pessoa pode continuar com a atual.
 
 # LuminaDub 0.4.0 Beta 4
 
 - Instalação: nova etapa **Qualidade da voz**. O instalador reconhece a placa (de GTX 10 até RTX 50 e placas de nuvem) e mostra quanto tempo leva para dublar um vídeo de 5 minutos em cada opção.
-- **Voz melhor** (Qwen3-TTS 1.7B) ou **Mais leve** (0.6B). A recomendada vem marcada; opções que não cabem na memória da placa ficam bloqueadas, e placas de 8 GB recebem aviso quando escolhem a voz melhor.
+- **Voz melhor** (Qwen3-TTS 1.7B) ou **Mais leve** (0.6B). A recomendada vem marcada; nada fica bloqueado: se a placa tem pouca memória para a opção, aparece só um aviso.
 - A escolha vale para o motor também, e dá para trocar depois pela mesma tela (baixa só o modelo novo).
 
 # LuminaDub 0.4.0 Beta 3

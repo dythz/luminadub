@@ -22,11 +22,12 @@ test('RTX 3060: voz melhor recomendada, ~5 min por video de 5 min', () => {
   assert.ok(small.fits && !small.recommended);
 });
 
-test('RTX 2060 6 GB: so a voz leve cabe', () => {
+test('RTX 2060 6 GB: leve recomendada, voz melhor liberada com aviso', () => {
   const [big, small] = qualityOptions(g('NVIDIA GeForce RTX 2060', 6144));
-  assert.equal(big.fits, false);
+  assert.ok(big.fits && big.roomy === false && big.note);
   assert.ok(small.fits && small.recommended);
-  assert.equal(validQuality('1.7B', g('NVIDIA GeForce RTX 2060', 6144)), '0.6B');
+  assert.equal(validQuality('1.7B', g('NVIDIA GeForce RTX 2060', 6144)), '1.7B');
+  assert.equal(validQuality('???', g('NVIDIA GeForce RTX 2060', 6144)), '0.6B');
 });
 
 test('placa de 8 GB pode escolher a voz melhor, com aviso', () => {

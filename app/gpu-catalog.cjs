@@ -55,16 +55,17 @@ function qualityOptions(gpu) {
     {id:'1.7B', title:'Voz melhor', detail:'Mais natural e parecida com o narrador.', size:'4,5 GB na placa'},
     {id:'0.6B', title:'Mais leve', detail:'Um pouco mais rápida, voz um pouco menos natural.', size:'2,6 GB na placa'},
   ].map(option => {
-    const fits = !gpu || mb >= MIN_VRAM[option.id];
-    const tight = gpu && fits && option.id === '1.7B' && mb < 10500;
-    return {...option, ...estimateRange(gpu, option.id), recommended:option.id === recommended, fits,
-      note:!fits ? 'Não cabe na memória desta placa.' : tight ? 'Cabe, mas no limite: feche jogos e outros programas.' : ''};
+    // Nada fica bloqueado: a pessoa escolhe, e o aviso diz o risco.
+    const roomy = !gpu || mb >= MIN_VRAM[option.id];
+    const tight = gpu && roomy && option.id === '1.7B' && mb < 10500;
+    return {...option, ...estimateRange(gpu, option.id), recommended:option.id === recommended, fits:true, roomy,
+      note:!roomy ? 'Pouca memória nesta placa: pode ficar lenta ou travar.' : tight ? 'Cabe, mas no limite: feche jogos e outros programas.' : ''};
   });
 }
 
 function validQuality(value, gpu) {
   const option = qualityOptions(gpu).find(item => item.id === value);
-  return option && option.fits ? option.id : recommendedQuality(gpu);
+  return option ? option.id : recommendedQuality(gpu);
 }
 
 module.exports = {gpuSpeed, recommendedQuality, estimateRange, qualityOptions, validQuality};
