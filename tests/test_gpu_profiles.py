@@ -43,6 +43,7 @@ class GpuProfiles(unittest.TestCase):
             cfg = config.Config()
         self.assertIn("1.7B", cfg.QWEN_TTS_MODEL)
 
+    @unittest.skipUnless(__import__("importlib").util.find_spec("torch"), "sem PyTorch")
     def test_never_fp16(self):
         import torch
         # fp16 estoura no Qwen3-TTS (testado numa RTX 3060): só bf16 ou fp32.

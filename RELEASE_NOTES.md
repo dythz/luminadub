@@ -1,4 +1,4 @@
-# LuminaDub 0.4.0 Beta 2
+# LuminaDub 0.4.0 Beta 3
 
 - Placas de 6 a 10 GB (RTX 2060, 2070, 3050, 3070, 4060): novo perfil `gpu8`, escolhido sozinho pela memória da placa.
 - Nessas placas o instalador baixa o modelo de voz Qwen3-TTS 0.6B (~2,6 GB na placa, contra ~4,5 GB do 1.7B), que cabe junto do resto. A voz fica um pouco menos natural.
