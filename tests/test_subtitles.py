@@ -5,7 +5,10 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
-from utils import SRTCue, dubbed_subtitle_cues, read_srt, wrap_subtitle, write_srt  # noqa: E402
+try:  # utils precisa de numpy/soundfile, que o CI leve não instala
+    from utils import SRTCue, dubbed_subtitle_cues, read_srt, wrap_subtitle  # noqa: E402
+except ImportError as error:
+    raise unittest.SkipTest(f"sem dependências de áudio: {error}")
 
 
 class Subtitles(unittest.TestCase):
