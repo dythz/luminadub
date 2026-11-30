@@ -1,3 +1,11 @@
+# LuminaDub 0.4.0 Beta 7
+
+- Legendas em português agora acompanham a voz dublada. Antes, quando uma fala em português ficava mais longa e empurrava as seguintes, a legenda aparecia adiantada, cada vez mais ao longo do vídeo.
+- Legendas nunca aparecem duas ao mesmo tempo, ficam em no máximo 2 linhas, e frases que começam com número ("2 vezes...") não são mais cortadas ao meio.
+- Layout mais simples: a aba Dublar tem só o título, a área de arrastar os vídeos e o botão. Tradutor, motor de voz, voz e separar vocais ficam em **Opções avançadas** (o padrão já é o recomendado). Sem brilhos e grade de fundo.
+
+As legendas corrigidas valem para os vídeos dublados a partir desta versão.
+
 # LuminaDub 0.4.0 Beta 6
 
 - Qualidade da voz: nenhuma opção fica bloqueada. Em placas com pouca memória a **Voz melhor** pode ser escolhida, com o aviso de que pode ficar lenta ou travar.

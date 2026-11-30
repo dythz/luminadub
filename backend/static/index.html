@@ -444,6 +444,23 @@ body.ready .rise{opacity:1;transform:none;filter:none;
 </style>
 <link rel="stylesheet" href="/static/courses.css">
 <link rel="stylesheet" href="/static/management.css">
+<style id="simple-ui">
+/* Layout simples: sem brilhos, grade de fundo nem títulos animados. */
+.hero-blob,.grid-lines{display:none!important}
+body{background-image:none!important}
+.simple-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.simple-title{font-size:28px;font-weight:500;letter-spacing:-.03em;color:#F2F5F7}
+.simple-sub{margin-top:4px;font-size:13.5px;color:#9AA4B2}
+.simple-card{border-radius:20px;border:1px solid rgba(255,255,255,.08);background:#111419}
+.adv{border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:0 14px;background:rgba(255,255,255,.015)}
+.adv[open]{padding-bottom:10px}
+.adv>summary{list-style:none;display:flex;align-items:center;gap:8px;height:44px;cursor:pointer;font-size:13px;font-weight:500;color:#C9D1D9}
+.adv>summary::-webkit-details-marker{display:none}
+.adv>summary::after{content:'expand_more';font-family:'Material Symbols Outlined';font-size:20px;margin-left:auto;color:#8B95A3;transition:transform 160ms ease}
+.adv[open]>summary::after{transform:rotate(180deg)}
+.adv-sub{font-size:12px;font-weight:400;color:#7D8794;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:640px){.adv-sub{display:none}}
+</style>
 </head>
 <body class="bg-background text-on-surface h-screen overflow-hidden flex flex-col">
 <div id="introSplash" role="status" aria-live="polite" aria-label="Carregando LuminaDub">
@@ -488,15 +505,15 @@ body.ready .rise{opacity:1;transform:none;filter:none;
 
 <!-- ═══ Dublar ═══ -->
 <main id="view-dub" class="view absolute inset-0 overflow-y-auto" data-view="dub" role="tabpanel" aria-label="Dublar">
-<div class="max-w-4xl mx-auto px-4 sm:px-6 pt-10 sm:pt-16 pb-32 relative">
-<div class="hero-blob" style="top:-140px;left:50%;margin-left:-260px"></div>
-<div class="text-center relative">
-<span class="rise chip-status" style="--d:40ms"><b></b><span id="heroStatus">Pronto para dublar</span></span>
-<h1 class="mt-5 font-light tracking-[-.045em] leading-[1.02] text-[clamp(36px,6vw,72px)]" aria-label="Dublagem que soa como quem fala."><span class="rise inline-block" style="--d:80ms">Dublagem</span> <span class="rise inline-block" style="--d:120ms">que</span> <span class="rise inline-block" style="--d:150ms">soa</span><br/><span class="rise inline-block text-transparent bg-clip-text title-shift" style="--d:200ms">como</span> <span class="rise inline-block text-transparent bg-clip-text title-shift" style="--d:235ms">quem</span> <span class="rise inline-block text-transparent bg-clip-text title-shift" style="--d:270ms">fala.</span></h1>
-<p class="rise mx-auto mt-4 max-w-xl text-sm sm:text-[15px] leading-relaxed text-on-surface-variant" style="--d:330ms">Inglês para português do Brasil, <b class="text-on-surface font-medium">com a voz do próprio narrador</b>. Arraste a pasta do curso e deixe a fila trabalhar.</p>
+<div class="max-w-3xl mx-auto px-4 sm:px-6 pt-10 sm:pt-12 pb-32 relative">
+<div class="simple-head">
+<div><h1 class="simple-title">Dublar vídeos</h1>
+<p class="simple-sub">Inglês para português do Brasil, com a voz do próprio narrador.</p></div>
+<span class="chip-status"><b></b><span id="heroStatus">Pronto para dublar</span></span>
+
 </div>
-<div class="rise mt-9" style="--d:400ms">
-<div class="glass panel-ring rounded-[28px] overflow-hidden">
+<div class="mt-6">
+<div class="simple-card overflow-hidden">
 <div id="dropZone" role="button" tabindex="0" aria-label="Escolher vídeos para dublar" class="flex flex-col items-center justify-center p-6 sm:p-8 m-4 border border-dashed border-primary/35 rounded-2xl bg-surface-container-lowest/40 cursor-pointer hover:border-primary transition-colors">
 <div id="uploadIcon" class="drop-icon">
 <span class="material-symbols-outlined text-primary-fixed text-xl">cloud_upload</span>
@@ -518,7 +535,8 @@ body.ready .rise{opacity:1;transform:none;filter:none;
 </div>
 
 <!-- Config Row -->
-<div class="px-5 sm:px-6 pb-2 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5 items-start">
+<details class="adv mx-5 sm:mx-6 mb-1"><summary><span class="material-symbols-outlined" style="font-size:18px">tune</span>Opções avançadas<span class="adv-sub">tradutor, motor e voz — o padrão já é o recomendado</span></summary>
+<div class="pt-4 pb-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-5 items-start">
 <div>
 <label class="field-label">Tradutor</label>
 <div class="seg-ctl">
@@ -566,10 +584,10 @@ body.ready .rise{opacity:1;transform:none;filter:none;
 <p id="vocalHint" class="opt-hint"></p>
 </div>
 </div>
+</details>
 
 <!-- Start Button -->
 <div class="px-5 sm:px-6 pt-5 pb-6 mt-4 border-t border-white/5 flex items-center justify-between gap-4">
-<p class="hidden sm:block text-[12px] text-on-surface-variant">Os vídeos entram na fila e são dublados um de cada vez.</p>
 <button id="startBtn" class="glaze-cta flex items-center gap-3 pl-2.5 pr-6 h-14 font-semibold text-[16px] tracking-tight" disabled>
 <span class="btn-tile"><span class="material-symbols-outlined">bolt</span></span>
 Iniciar dublagem
@@ -577,7 +595,7 @@ Iniciar dublagem
 </div>
 </div>
 </div>
-<p class="rise mt-5 text-center text-[12px] text-on-surface-variant" style="--d:470ms">Dica: arraste a <b class="text-on-surface font-medium">pasta inteira do curso</b>. As aulas entram na fila na ordem certa e saem organizadas na Biblioteca.</p>
+
 </div>
 </main>
 
