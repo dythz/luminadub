@@ -8,7 +8,7 @@ import soundfile as sf
 
 from config import Config
 from utils import (
-    StageResult, SRTCue, read_srt, get_audio_duration,
+    StageResult, SRTCue, read_srt, write_srt, dubbed_subtitle_cues, get_audio_duration,
     stretch_audio, assemble_dubbed_vocals,
 )
 
@@ -50,6 +50,7 @@ def time_sync(project_dir: Path, config: Config, progress=None) -> StageResult:
         # Elastic timeline: each cue starts at its SRT time or right after the
         # previous dubbed cue finishes, whichever is later — audio is never cut.
         starts: dict[int, float] = {}
+        durations: dict[int, float] = {}
         prev_end = 0.0
         drifts = []
 
@@ -80,6 +81,7 @@ def time_sync(project_dir: Path, config: Config, progress=None) -> StageResult:
                 if result.get("warnings"):
                     warnings.extend(result["warnings"])
                 prev_end = start + result["duration"]
+                durations[cue.index] = result["duration"]
 
                 logger.info(
                     f"[SYNC] {i + 1}/{total} ({(i + 1) / total * 100:.0f}%) | "
@@ -112,6 +114,12 @@ def time_sync(project_dir: Path, config: Config, progress=None) -> StageResult:
             fade_ms=fade_ms, crossfade_ms=crossfade_ms, starts=starts,
         )
         assemble_time = time.time() - t_assemble
+        # Legenda PT com os tempos em que a voz dublada realmente fala.
+        try:
+            write_srt(dubbed_subtitle_cues(cues, starts, durations, track_end), work_dir / "pt_dub.srt")
+        except Exception as e:
+            logger.warning(f"[SYNC] Dubbed subtitle timing failed ({e}); using translation timing")
+            (work_dir / "pt_dub.srt").unlink(missing_ok=True)
         drift_arr = np.array(drifts) if drifts else np.zeros(1)
         drift_stats = {
             "mean_s": round(float(drift_arr.mean()), 2),

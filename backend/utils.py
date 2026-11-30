@@ -60,21 +60,64 @@ def write_srt(cues: list[SRTCue], path: Path) -> None:
 
 
 def read_srt(path: Path) -> list[SRTCue]:
-    with open(path, "r", encoding="utf-8") as f:
-        content = f.read()
-    pattern = re.compile(
-        r"(\d+)\s+(\d{2}:\d{2}:\d{2},\d{3})\s+-->\s+(\d{2}:\d{2}:\d{2},\d{3})\s+(.*?)(?=\n\d+\s|\Z)",
-        re.DOTALL,
-    )
+    with open(path, "r", encoding="utf-8-sig") as f:
+        content = f.read().replace("\r\n", "\n").replace("\r", "\n")
+    timing = re.compile(r"(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3})\s*-->\s*(\d{1,2}:\d{2}:\d{2}[,.]\d{1,3})")
     cues = []
-    for m in pattern.finditer(content):
-        cues.append(SRTCue(
-            index=int(m.group(1)),
-            start=_parse_srt_time(m.group(2)),
-            end=_parse_srt_time(m.group(3)),
-            text=m.group(4).strip().replace("\n", " "),
-        ))
+    for block in re.split(r"\n\s*\n", content):
+        lines = [line.strip() for line in block.strip().split("\n") if line.strip()]
+        for i, line in enumerate(lines):
+            m = timing.search(line)
+            if not m:
+                continue
+            index = int(lines[i - 1]) if i > 0 and lines[i - 1].isdigit() else len(cues) + 1
+            cues.append(SRTCue(
+                index=index,
+                start=_parse_srt_time(m.group(1)),
+                end=_parse_srt_time(m.group(2)),
+                text=" ".join(lines[i + 1:]),
+            ))
+            break
     return cues
+
+
+def wrap_subtitle(text: str, width: int = 42) -> str:
+    """Até 2 linhas equilibradas, quebrando no espaço mais perto do meio."""
+    text = " ".join(text.split())
+    if len(text) <= width:
+        return text
+    middle = len(text) // 2
+    spaces = [i for i, ch in enumerate(text) if ch == " "]
+    if not spaces:
+        return text
+    cut = min(spaces, key=lambda i: abs(i - middle))
+    return text[:cut] + "\n" + text[cut + 1:]
+
+
+def dubbed_subtitle_cues(cues: list[SRTCue], starts: dict[int, float],
+                         durations: dict[int, float], track_end: float) -> list[SRTCue]:
+    """Legenda PT nos tempos da VOZ DUBLADA. A sincronização empurra uma fala
+    para depois quando a anterior em português ficou mais longa; sem isto a
+    legenda ficava adiantada em relação à voz, cada vez mais no vídeo."""
+    out: list[SRTCue] = []
+    timed = []
+    for cue in cues:
+        if not cue.text.strip():
+            continue
+        start = starts.get(cue.index, cue.start)
+        spoken = durations.get(cue.index, 0.0)
+        end = start + spoken if spoken > 0 else cue.end + (start - cue.start)
+        timed.append([start, max(end, start + 0.8), cue.text])
+    timed.sort(key=lambda item: item[0])
+    for i, (start, end, text) in enumerate(timed):
+        if i + 1 < len(timed):
+            end = min(end, timed[i + 1][0] - 0.04)   # nunca duas legendas juntas na tela
+        if track_end > 0:
+            end = min(end, track_end)
+        if end - start < 0.3:
+            end = start + 0.3
+        out.append(SRTCue(index=len(out) + 1, start=start, end=end, text=wrap_subtitle(text)))
+    return out
 
 
 def dedupe_repeated_words(words: list[dict], max_repeat: int = 2) -> list[dict]:

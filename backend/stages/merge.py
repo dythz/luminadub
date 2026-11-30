@@ -73,6 +73,10 @@ def merge(project_dir: Path, config: Config, progress=None) -> StageResult:
         output_paths = [output_video]
         en_srt = work_dir / "en.srt"
         pt_srt = work_dir / "pt.srt"
+        # Tempos da voz dublada (time_sync), se esta sincronização gerou.
+        pt_dub = work_dir / "pt_dub.srt"
+        if pt_dub.exists() and pt_srt.exists() and pt_dub.stat().st_mtime >= pt_srt.stat().st_mtime:
+            pt_srt = pt_dub
         if en_srt.exists():
             shutil.copy(en_srt, output_dir / "en.srt")
             output_paths.append(output_dir / "en.srt")
