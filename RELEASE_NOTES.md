@@ -1,3 +1,7 @@
+# LuminaDub 0.4.0 Beta 10
+
+- Corrigido: os vídeos da Biblioteca não tocavam enquanto a fila dublava ou um curso estava sendo enviado. O envio agora usa menos conexões ao mesmo tempo, sobrando espaço para assistir as aulas durante a dublagem.
+
 # LuminaDub 0.4.0 Beta 9
 
 - Corrigido: ao mandar um curso inteiro, o envio travava depois da 6ª aula e o app podia parar de responder. Cada aula enviada deixava uma conexão de progresso aberta, e o navegador do app só permite 6. Agora só a aula que está dublando tem essa conexão; as outras são acompanhadas pela fila.

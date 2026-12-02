@@ -1663,7 +1663,9 @@ function drawDownloads(){
 // ── CHUNKED UPLOAD ──
 async function uploadInChunks(file, fileIdx, totalFiles, signal){
     var CHUNK=10*1024*1024; // 10 MB per chunk
-    var PARALLEL=4;         // 4 simultaneous uploads
+    // No app local o navegador so abre 6 conexoes com o servidor: 2 envios
+    // em paralelo deixam folga para a biblioteca tocar video durante o envio.
+    var PARALLEL=/^(127\.0\.0\.1|localhost)$/.test(location.hostname)?2:4;
     var MAX_RETRY=3;
     var total=Math.ceil(file.size/CHUNK);
     var projectId=null;
