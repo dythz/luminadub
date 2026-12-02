@@ -1,3 +1,8 @@
+# LuminaDub 0.4.0 Beta 8
+
+- Corrigido: o app às vezes não abria e mostrava "O motor demorou demais para iniciar", e os vídeos não carregavam. Com o disco ocupado (downloads, envio de um curso grande), o motor pode levar mais de 3 minutos para carregar; agora o app espera até 10 minutos enquanto o motor estiver iniciando.
+- O registro (backend.log) agora mostra quando o motor começou a abrir e em quantos segundos ficou pronto.
+
 # LuminaDub 0.4.0 Beta 7
 
 - Legendas em português agora acompanham a voz dublada. Antes, quando uma fala em português ficava mais longa e empurrava as seguintes, a legenda aparecia adiantada, cada vez mais ao longo do vídeo.

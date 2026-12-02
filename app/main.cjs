@@ -329,6 +329,8 @@ async function openBackend() {
     const port = await availablePort();
     const env = {...runtimeEnvironment(activeRoot),DUB_PORT:String(port),DUB_DESKTOP:'1'};
     const log = fs.createWriteStream(path.join(activeRoot,'logs','backend.log'),{flags:'a'});
+    const stamp = () => new Date().toTimeString().slice(0,8);
+    log.write(`\n${stamp()} [desktop] Iniciando o motor na porta ${port}...\n`);
     backendProcess = spawn(locations.python,[path.join(backend,'server.py')],{cwd:backend,env,windowsHide:true,shell:false,stdio:['ignore','pipe','pipe']});
     let error = null;
     backendProcess.stdout.pipe(log, {end:false});
@@ -346,13 +348,20 @@ async function openBackend() {
     });
     const url = `http://127.0.0.1:${port}`;
     localOrigin = url;
-    const deadline = Date.now() + 180000;
+    // Em HD ou disco ocupado (downloads, outro upload), carregar o PyTorch a frio
+    // pode passar de 3 minutos. Enquanto o processo estiver vivo, continua esperando.
+    const started = Date.now();
+    const deadline = started + 10 * 60000;
     while (!await health(`${url}/api/config`)) {
       if (error) throw error;
       if (!backendProcess || backendProcess.exitCode !== null) throw new Error('O motor não conseguiu iniciar. Consulte os registros.');
-      if (Date.now() > deadline) throw new Error('O motor demorou demais para iniciar. Consulte os registros.');
+      if (Date.now() > deadline) {
+        log.write(`${stamp()} [desktop] O motor não respondeu em 10 minutos.\n`);
+        throw new Error('O motor demorou demais para iniciar (10 min). Feche programas que estejam usando muito o disco e tente de novo.');
+      }
       await new Promise(resolve => setTimeout(resolve, 300));
     }
+    log.write(`${stamp()} [desktop] Motor pronto em ${Math.round((Date.now()-started)/1000)}s.\n`);
     window.setResizable(true);
     window.setSize(1340,900);
     window.setMinimumSize(800,600);
