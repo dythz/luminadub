@@ -15,7 +15,15 @@ test('update manifests must name the actual repository asset with its verified d
 });
 test('checking and downloading use published assets, and installation re-verifies cached bytes',async()=>{
  const {release,manifest}=fixture(),folder=fs.mkdtempSync(path.join(os.tmpdir(),'luminadub-update-'));
- const service=new UpdateService(current,{json:async url=>url.includes('api.github')?[release]:manifest,save:async(url,file,hash,progress)=>{assert.equal(hash,manifest.setup.sha256);fs.writeFileSync(file,'exe');progress({received:3,total:3});},hash:async()=>manifest.setup.sha256});
+ const service=new UpdateService(current,{json:async url=>url.includes('api.github')?[release]:manifest,text:async()=>'',save:async(url,file,hash,progress)=>{assert.equal(hash,manifest.setup.sha256);fs.writeFileSync(file,'exe');progress({received:3,total:3});},hash:async()=>manifest.setup.sha256});
  try{assert.equal((await service.check()).phase,'available');await service.fetchInstaller(folder);assert.equal(service.state.phase,'ready');assert.ok(await service.verifiedInstaller());service.hash=async()=>'';await assert.rejects(service.verifiedInstaller());}
  finally{fs.rmSync(folder,{recursive:true,force:true});}
+});
+test('a version only in the releases feed is found before the API list catches up',async()=>{
+ const {release,manifest}=fixture();
+ const feed='<entry><id>tag:github.com,2008:Repository/1/'+release.tag_name+'</id></entry>';
+ const service=new UpdateService(current,{text:async()=>feed,json:async url=>url.endsWith('/releases?per_page=10')?[]:url.includes('/releases/tags/')?release:manifest});
+ assert.equal((await service.check()).phase,'available');
+ const offline=new UpdateService(current,{text:async()=>{throw new Error('offline')},json:async url=>url.includes('api.github')?[]:manifest});
+ assert.equal((await offline.check()).phase,'current');
 });

@@ -1,3 +1,8 @@
+# LuminaDub 0.4.0 Beta 11
+
+- O aviso de atualização aparece logo que a versão é publicada. Antes, a lista do GitHub demorava cerca de 1 hora para mostrar a versão nova e o aviso não vinha.
+- Corrigido: depois de fechar o app à força (ou de ele travar), uma parte do motor continuava aberta segurando os modelos na placa de vídeo e deixando a dublagem seguinte mais lenta. Agora ela fecha junto.
+
 # LuminaDub 0.4.0 Beta 10
 
 - Corrigido: os vídeos da Biblioteca não tocavam enquanto a fila dublava ou um curso estava sendo enviado. O envio agora usa menos conexões ao mesmo tempo, sobrando espaço para assistir as aulas durante a dublagem.

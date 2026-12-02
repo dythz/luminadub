@@ -1,5 +1,5 @@
 'use strict';
-const {getJson,download,digest}=require('./download.cjs');
+const {getJson,getText,download,digest}=require('./download.cjs');
 const fs=require('node:fs');
 const path=require('node:path');
 const REPOSITORY='https://github.com/dythz/luminadub';
@@ -39,16 +39,17 @@ function isNewerBuild(candidate,current){
   return candidate.buildId!==current.buildId&&Date.parse(candidate.buildTime)>Date.parse(current.buildTime||'1970-01-01');
 }
 class UpdateService{
-  constructor(current,{json=getJson,save=download,hash=digest,onState=()=>{}}={}){
-    this.current=current;this.json=json;this.save=save;this.hash=hash;this.onState=onState;
+  constructor(current,{json=getJson,text=getText,save=download,hash=digest,onState=()=>{}}={}){
+    this.current=current;this.json=json;this.text=text;this.save=save;this.hash=hash;this.onState=onState;
     this.state={phase:'idle'};this.candidate=null;this.file=null;this.busy=false;
   }
   report(value){this.state={...this.state,...value};this.onState(this.state);return this.state;}
   async check(){
     if(this.busy)return this.state;this.busy=true;this.report({phase:'checking',error:null});
     try{
-      const releases=await this.json('https://api.github.com/repos/dythz/luminadub/releases?per_page=10');
+      let releases=await this.json('https://api.github.com/repos/dythz/luminadub/releases?per_page=10');
       if(!Array.isArray(releases))throw new Error('Não foi possível ler as versões publicadas.');
+      releases=[...await this.feedReleases(new Set(releases.map(r=>r.tag_name))),...releases];
       let best=null;
       for(const release of releases.filter(r=>!r.draft).slice(0,5)){
         const asset=(release.assets||[]).find(a=>a.name==='update.json'&&a.state==='uploaded');
@@ -63,6 +64,24 @@ class UpdateService{
       return this.report({phase:best?(this.file?'ready':'available'):'current',version:best?.version||this.current.version,buildId:best?.buildId||this.current.buildId});
     }catch(error){this.report({phase:'error',error:error.message});throw error;}
     finally{this.busy=false;}
+  }
+  // A lista pública da API leva até ~1 hora para mostrar uma versão nova; o feed
+  // de releases atualiza na hora. Versões do feed que a lista ainda não tem são
+  // lidas uma a uma (o endpoint por tag não tem esse atraso).
+  async feedReleases(known){
+    const found=[];
+    try{
+      const feed=String(await this.text('https://github.com/dythz/luminadub/releases.atom'));
+      const tags=[...feed.matchAll(/Repository\/\d+\/(v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)<\/id>/g)].map(m=>m[1]).slice(0,5);
+      for(const tag of tags){
+        if(known.has(tag))continue;
+        try{
+          const release=await this.json('https://api.github.com/repos/dythz/luminadub/releases/tags/'+encodeURIComponent(tag));
+          if(release&&release.tag_name===tag&&!release.draft)found.push(release);
+        }catch{}
+      }
+    }catch{}
+    return found;
   }
   async fetchInstaller(directory){
     if(this.busy)throw new Error('A atualização já está sendo preparada.');

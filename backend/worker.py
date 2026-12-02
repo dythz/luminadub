@@ -439,6 +439,25 @@ def warmup_models() -> None:
     log.info(f"[WARMUP] Modelos prontos em {status['seconds']}s")
 
 
+def _exit_with_server(interval: float = 2.0) -> None:
+    """Se o servidor morrer sem mandar o sinal de parada (app fechado à força,
+    travou), o worker ficava esperando na fila para sempre, com os modelos na
+    placa de vídeo, disputando a GPU com o próximo motor. Encerra junto."""
+    import multiprocessing
+    import threading
+    parent = multiprocessing.parent_process()
+    if parent is None:
+        return
+
+    def watch():
+        while parent.is_alive():
+            time.sleep(interval)
+        logger.warning("[PERSISTENT WORKER] Servidor encerrou; saindo para liberar a placa de vídeo")
+        os._exit(0)
+
+    threading.Thread(target=watch, daemon=True, name="server-watchdog").start()
+
+
 def run_persistent(job_queue, event_queue, prefetch_queue=None) -> None:
     """Long-lived worker loop — processes jobs one at a time from job_queue,
     in the SAME process, so module-level model caches (models/model_cache.py)
@@ -451,6 +470,7 @@ def run_persistent(job_queue, event_queue, prefetch_queue=None) -> None:
     is_alive() and spawns a fresh persistent worker, same as before, just
     losing the warm cache for that one restart instead of every job."""
     logger.info(f"[PERSISTENT WORKER] Started, PID {os.getpid()}")
+    _exit_with_server()
     try:
         warmup_models()
     except Exception:
