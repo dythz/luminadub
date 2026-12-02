@@ -1,3 +1,7 @@
+# LuminaDub 0.4.0 Beta 9
+
+- Corrigido: ao mandar um curso inteiro, o envio travava depois da 6ª aula e o app podia parar de responder. Cada aula enviada deixava uma conexão de progresso aberta, e o navegador do app só permite 6. Agora só a aula que está dublando tem essa conexão; as outras são acompanhadas pela fila.
+
 # LuminaDub 0.4.0 Beta 8
 
 - Corrigido: o app às vezes não abria e mostrava "O motor demorou demais para iniciar", e os vídeos não carregavam. Com o disco ocupado (downloads, envio de um curso grande), o motor pode levar mais de 3 minutos para carregar; agora o app espera até 10 minutos enquanto o motor estiver iniciando.

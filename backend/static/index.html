@@ -1464,6 +1464,8 @@ function renderQueue(){
         if(typeof applyQueuePause==='function')applyQueuePause(data.pause);
         lastJobs=(data.jobs||[]).map(function(j){j.progress=Math.max(0,Math.min(1,j.progress||0));return j});
         lastJobs.forEach(function(j){if(j.status==='done'){if(j.result==='cancelled')sessionCancelled(j.session_id);else sessionFinished(j.session_id,j.project_id,j.result==='ok',j.error)}});
+        // So a aula que esta dublando agora tem um stream de progresso aberto.
+        lastJobs.forEach(function(j){if(j.status==='running'&&activeSessions[j.session_id]&&!handledSessions[j.session_id])listenSSE(j.session_id)});
         drawQueue();
     }).catch(function(){});
 }
@@ -1763,7 +1765,9 @@ document.getElementById('startBtn').addEventListener('click',async function(){
             if(startData.error){console.error('Start error:',startData.error);toast(file.name+': '+startData.error,'err');continue}
 
             activeSessions[sid]={projectId:pid,filename:file.name,preview:previewRequest};
-            listenSSE(sid);
+            // O stream de progresso abre quando a aula comecar (renderQueue). Abrir um
+            // por aula enviada esgotava as 6 conexoes do navegador e travava o envio.
+            renderQueue();
             if(uploadControl.stop||uploadControl.skipFolders.has(splitRel(relPathOf(file)).root)){await cancelSessions([sid]);continue}
             toast(file.name+' enviado para a fila','info');
         }catch(e){
@@ -1788,7 +1792,10 @@ function setHeaderStatus(text,color,bg){
 }
 
 // ── SSE ──
+var sseOpen={};
 function listenSSE(sid){
+    if(sseOpen[sid])return;
+    sseOpen[sid]=true;
     var es=new EventSource('/api/events/'+sid);
     es.addEventListener('cancelled',function(){es.close();sessionCancelled(sid);renderQueue()});
     es.addEventListener('queue',function(e){var d=JSON.parse(e.data);setHeaderStatus('Fila: posicao '+d.position,'#3D8BFF','rgba(61,139,255,0.1)');renderQueue()});
