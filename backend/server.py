@@ -2,18 +2,6 @@
 
 import sys as _sys
 
-# gevent monkey-patch must be first — makes Queue.get() and socket I/O non-blocking
-# so SSE streams yield to other greenlets instead of holding OS threads.
-# Only useful under the gunicorn+gevent worker below. gunicorn itself requires
-# fcntl (Unix-only) and is never usable on Windows, so patching sockets there
-# just breaks waitress/the Flask dev server with BlockingIOError on every request.
-if _sys.platform != "win32":
-    try:
-        from gevent import monkey as _monkey
-        _monkey.patch_all()
-    except ImportError:
-        pass
-
 import asyncio
 import json
 import logging
@@ -1606,42 +1594,19 @@ if __name__ == "__main__":
     print("  |     LuminaDub AI - Server v2.1       |")
     print(f"  |     http://localhost:{PORT:<16}|")
     print("  +======================================+\n")
+    # Waitress em todo lugar: o gunicorn faz fork do processo depois que a fila
+    # já criou o motor de dublagem, e o processo novo não consegue mais
+    # acompanhar esse motor ("can only test a child process").
     try:
-        if _sys.platform == "win32":
-            raise ImportError("gunicorn requires fcntl, unavailable on Windows")
-        import gunicorn.app.base
-
-        class _StandaloneApp(gunicorn.app.base.BaseApplication):
-            def __init__(self, application, options=None):
-                self.options = options or {}
-                self.application = application
-                super().__init__()
-            def load_config(self):
-                for key, val in self.options.items():
-                    self.cfg.set(key.lower(), val)
-            def load(self):
-                return self.application
-
-        print("  Using gunicorn + gevent (async SSE — no thread exhaustion)")
-        _StandaloneApp(app, {
-            "bind": f"0.0.0.0:{PORT}",
-            "worker_class": "gevent",
-            "workers": 1,
-            "worker_connections": 1000,
-            "timeout": 120,
-            "keepalive": 5,
-        }).run()
+        from waitress import serve as waitress_serve
+        print("  Using waitress")
+        # Each open /api/events/<sid> SSE stream blocks a waitress thread for as
+        # long as that video sits in queue + processes — with a batch of 50
+        # videos that's up to 50 threads tied up on top of normal upload/poll
+        # traffic. 16 was nowhere near enough and stalled everything once the
+        # pool filled up; these threads are I/O-bound (blocked on a queue.get),
+        # not CPU-bound, so a much larger pool is cheap.
+        waitress_serve(app, host=os.environ.get("DUB_HOST", "127.0.0.1"), port=PORT, threads=128, max_request_body_size=10*1024*1024*1024)
     except ImportError:
-        try:
-            from waitress import serve as waitress_serve
-            print("  Using waitress (install gunicorn+gevent for better SSE scalability)")
-            # Each open /api/events/<sid> SSE stream blocks a waitress thread for as
-            # long as that video sits in queue + processes — with a batch of 50
-            # videos that's up to 50 threads tied up on top of normal upload/poll
-            # traffic. 16 was nowhere near enough and stalled everything once the
-            # pool filled up; these threads are I/O-bound (blocked on a queue.get),
-            # not CPU-bound, so a much larger pool is cheap.
-            waitress_serve(app, host=os.environ.get("DUB_HOST", "127.0.0.1"), port=PORT, threads=128, max_request_body_size=10*1024*1024*1024)
-        except ImportError:
-            print("  Using Flask dev server (install waitress or gunicorn+gevent)")
-            app.run(host=os.environ.get("DUB_HOST", "127.0.0.1"), port=PORT, debug=False, threaded=True)
+        print("  Using Flask dev server (install waitress)")
+        app.run(host=os.environ.get("DUB_HOST", "127.0.0.1"), port=PORT, debug=False, threaded=True)

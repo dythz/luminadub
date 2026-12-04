@@ -39,7 +39,7 @@ RUN python $LUMINADUB_HOME/prefetch_models.py demucs deepfilter
 COPY backend/ $LUMINADUB_HOME/server/
 COPY docker/runpod/entrypoint.sh $LUMINADUB_HOME/entrypoint.sh
 RUN chmod +x $LUMINADUB_HOME/entrypoint.sh \
-    && python -c "import torch, faster_whisper, demucs, df, flask, gunicorn, gevent" \
+    && python -c "import torch, faster_whisper, demucs, df, flask, waitress" \
     && (python -c "import faster_qwen3_tts" || echo "aviso: faster_qwen3_tts só importa com GPU")
 
 EXPOSE 5000
