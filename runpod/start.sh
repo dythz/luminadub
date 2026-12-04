@@ -29,6 +29,11 @@ export DUB_HOST=0.0.0.0
 export DUB_PORT="${DUB_PORT:-5000}"
 unset DUB_DESKTOP PYTHONHOME PYTHONPATH PIP_TARGET PIP_PREFIX
 
+# Modelos pelo GitHub (sem o limite do Hugging Face), em paralelo com a
+# instalação das bibliotecas.
+bash "$script_dir/fetch_models.sh" "$work_root" &
+models_pid=$!
+
 requirements_hash="$(sha256sum "$server_dir/requirements.txt" | cut -d' ' -f1)"
 if [[ ! -f "$work_root/runtime/.requirements-hash" ]] || [[ "$(cat "$work_root/runtime/.requirements-hash")" != "$requirements_hash" ]]; then
   "$python_bin" -m pip install --upgrade pip
@@ -45,6 +50,8 @@ if [[ ! -f "$work_root/runtime/.requirements-hash" ]] || [[ "$(cat "$work_root/r
   "$python_bin" -c 'import torch; assert torch.cuda.is_available(), "CUDA indisponível neste Pod"'
   printf '%s' "$requirements_hash" > "$work_root/runtime/.requirements-hash"
 fi
+wait "$models_pid" || true
+
 # Chave fixa do template (variável LUMINADUB_TOKEN, de preferência um Secret do
 # RunPod): a mesma em todo Pod, então o app lembra dela e conecta direto.
 token_from_template=0

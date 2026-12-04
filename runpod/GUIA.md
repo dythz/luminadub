@@ -31,7 +31,7 @@ Essa imagem não tem Jupyter nem Web Terminal. O acompanhamento é pela aba **Lo
 
 ## 2a. Template com instalação automática
 
-Crie o template uma vez só. Depois, cada Pod criado a partir dele instala tudo e sobe o servidor sozinho, sem usar o terminal. Na primeira vez, ele baixa as bibliotecas e os modelos para o volume.
+Crie o template uma vez só. Depois, cada Pod criado a partir dele instala tudo e sobe o servidor sozinho, sem usar o terminal. Na primeira vez, ele instala as bibliotecas e baixa os modelos para o volume. Os modelos (~6 GB) vêm de uma release do próprio GitHub (`runpod-models-v1`), ao mesmo tempo que as bibliotecas são instaladas. Assim não esbarram no limite de velocidade do Hugging Face e não é preciso token do HF. Se essa release não estiver disponível, o servidor baixa do Hugging Face como antes.
 
 1. No RunPod, abra **Secrets → Create Secret**. Nome: `luminadub_token`. Valor: uma senha longa sua, com 16 caracteres ou mais. Essa é a chave que você cola no LuminaDub, e ela é a mesma em todos os Pods.
 2. Abra **My Templates → New Template** e preencha:
