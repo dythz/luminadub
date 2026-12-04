@@ -12,9 +12,26 @@ Configure um **Network Volume** montado em `/workspace` para manter modelos, amb
 
 Em **Expose HTTP Ports**, adicione `5000`. Use a URL HTTPS do serviço, no formato `https://ID-5000.proxy.runpod.net`.
 
-## 2. Jeito automático: template do LuminaDub (recomendado)
+## 2. Jeito mais rápido: imagem pronta do LuminaDub (recomendado)
 
-Crie o template uma vez só. Depois, cada Pod criado a partir dele instala tudo e sobe o servidor sozinho, sem usar o terminal.
+A imagem `ghcr.io/dythz/luminadub-runpod:latest` já vem com o servidor, as bibliotecas e os modelos (voz, Whisper, tradução e separação de áudio). O Pod liga e o servidor sobe em segundos: não instala nem baixa nada. O GitHub gera a imagem de novo a cada mudança no servidor.
+
+1. No RunPod, abra **Secrets → Create Secret**. Nome: `luminadub_token`. Valor: uma senha longa sua, com 16 caracteres ou mais. Essa é a chave do app.
+2. Abra **My Templates → New Template** e preencha:
+   - **Container Image:** `ghcr.io/dythz/luminadub-runpod:latest`
+   - **Container Start Command:** deixe vazio.
+   - **Container Disk:** 30 GB. **Volume Mount Path:** `/workspace`.
+   - **Expose HTTP Ports:** `5000`.
+   - **Environment Variables:** `LUMINADUB_TOKEN` = `{{ RUNPOD_SECRET_luminadub_token }}`.
+3. Faça **Deploy** com esse template, a GPU e, se quiser guardar os vídeos e o progresso do curso entre Pods, o seu Network Volume.
+4. Na aba **Logs**, espere aparecer `Listening at: http://0.0.0.0:5000`.
+5. No LuminaDub, cole a URL `https://ID-DO-POD-5000.proxy.runpod.net` e a chave do Secret. Marque **Lembrar conexão**.
+
+Essa imagem não tem Jupyter nem Web Terminal. O acompanhamento é pela aba **Logs**.
+
+## 2a. Template com instalação automática
+
+Crie o template uma vez só. Depois, cada Pod criado a partir dele instala tudo e sobe o servidor sozinho, sem usar o terminal. Na primeira vez, ele baixa as bibliotecas e os modelos para o volume.
 
 1. No RunPod, abra **Secrets → Create Secret**. Nome: `luminadub_token`. Valor: uma senha longa sua, com 16 caracteres ou mais. Essa é a chave que você cola no LuminaDub, e ela é a mesma em todos os Pods.
 2. Abra **My Templates → New Template** e preencha:
