@@ -23,8 +23,8 @@ fi
 # ou a já salva no volume; se não houver nenhuma, gera e mostra nos Logs.
 token_file="$work_root/connection-token.txt"
 if [[ -n "${LUMINADUB_TOKEN:-}" ]]; then
-  if [[ ${#LUMINADUB_TOKEN} -lt 16 || "$LUMINADUB_TOKEN" == *RUNPOD_SECRET* ]]; then
-    echo '[luminadub] ERRO: LUMINADUB_TOKEN precisa ter pelo menos 16 caracteres (confira o Secret no template).' >&2
+  if [[ ! "$LUMINADUB_TOKEN" =~ ^[A-Za-z0-9_-]+$ || ${#LUMINADUB_TOKEN} -lt 32 || ${#LUMINADUB_TOKEN} -gt 256 ]]; then
+    echo '[luminadub] ERRO: LUMINADUB_TOKEN precisa ter de 32 a 256 caracteres, só letras, números, - e _ (confira o Secret no template).' >&2
     exit 1
   fi
   printf '%s' "$LUMINADUB_TOKEN" > "$token_file"

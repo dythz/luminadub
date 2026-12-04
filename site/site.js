@@ -45,7 +45,7 @@ async function updateRelease() {
     if (url.origin !== 'https://github.com' || !url.pathname.startsWith('/dythz/luminadub/releases/download/')) return;
     document.getElementById('release-link').href = url.href;
     label.textContent = 'Baixar para Windows';
-    status.textContent = `${release.tag_name} · ${Math.round(asset.size / 1024 / 1024)} MB · Modo local: ambiente de IA baixado na primeira abertura. RunPod: configuração separada.`;
+    status.textContent = `${release.tag_name} · ${Math.round(asset.size / 1024 / 1024)} MB · Modo local: ambiente de IA baixado na primeira abertura. GPU do RunPod: opcional, com a imagem pronta.`;
   } catch { /* The GitHub link remains useful when the API is offline or rate limited. */ }
 }
 updateRelease();

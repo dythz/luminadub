@@ -37,13 +37,13 @@ Na instalação, a tela **Qualidade da voz** mostra a sua placa, quanto tempo le
 
 Transcrição com Faster-Whisper large-v3-turbo, voz com Faster-Qwen3-TTS, tradução com Opus-MT e separação com Demucs.
 
-## RunPod — experimental
+## GPU do RunPod
 
-Em **Este PC ▾**, abra as conexões e informe a URL HTTPS do Pod e o token do servidor LuminaDub. Também é possível escolher RunPod na tela inicial sem instalar os modelos no PC.
+Use a placa de vídeo de um Pod do RunPod como se ela estivesse no seu PC. A fila, a biblioteca, o player e o progresso continuam no computador; só a dublagem roda no Pod. Cada aula é enviada por HTTPS, dublada na GPU remota e volta sozinha para a pasta do curso, com as legendas. Enquanto uma aula dubla, as próximas já vão sendo enviadas.
 
-O processamento, os vídeos e a biblioteca ficam no Pod. Baixe os resultados para mantê-los no computador. A conexão lembrada usa armazenamento protegido do Windows. O aplicativo não cria, aluga nem desliga Pods: fechar o app não encerra a cobrança.
+A imagem pronta `ghcr.io/dythz/luminadub-runpod:latest` já traz o servidor e todos os modelos, então o Pod fica pronto em poucos minutos sem instalar nada. A porta 5000 do Pod mostra uma página com a URL HTTPS e o token de conexão para copiar. Em **Este PC ▾**, cole os dois e conecte.
 
-O [guia](runpod/GUIA.md) explica o volume persistente, a porta 5000, a preparação do servidor e o token. O pacote do servidor tem SHA-256 verificado e não contém modelos nem dados pessoais. A execução numa GPU alugada ainda depende da configuração e validação do Pod do usuário.
+O passo a passo completo está no [guia do RunPod](runpod/GUIA.md). A conexão lembrada usa o armazenamento protegido do Windows. O aplicativo não cria, aluga nem desliga Pods: **fechar o app não encerra a cobrança.**
 
 ## Cursos e biblioteca
 
@@ -70,13 +70,13 @@ O build gera Setup e Portable em `dist/`, com backend, CSS e fontes locais. O Se
 
 ## Publicação
 
-O GitHub Pages publica `site/`. O workflow Windows valida os testes, a sintaxe do script Linux, a interface fonte e a interface empacotada. Depois gera os executáveis, o pacote do servidor e `SHA256SUMS.txt`, e publica a beta. Os instaladores ainda não têm assinatura digital.
+O GitHub Pages publica `site/`. O workflow Windows valida os testes, a sintaxe do script Linux, a interface fonte e a interface empacotada. Depois gera os executáveis, o pacote do servidor e `SHA256SUMS.txt`, e publica a beta. O workflow **Imagem do RunPod** gera `ghcr.io/dythz/luminadub-runpod` (com os modelos) a cada mudança no servidor. Os instaladores ainda não têm assinatura digital.
 
 ## Estado da beta
 
 Instalação real no G:, reabertura, dublagem completa de 25 segundos, fila de duas aulas com subpasta, reprodução e conclusão persistente foram exercitadas no Windows. Os testes de autenticação remota e do pacote do servidor usam serviços simulados, sem alugar GPU.
 
-Traduções técnicas e semelhança da voz ainda precisam de revisão. Cursos longos, GPUs diferentes e a execução real no RunPod exigem validação adicional. Veja [TASKS.md](TASKS.md).
+Traduções técnicas e semelhança da voz ainda precisam de revisão. Cursos longos e GPUs diferentes exigem validação adicional. A imagem pronta já liga e carrega os modelos numa A40 do RunPod; a dublagem completa por ela e o modo em que a biblioteca fica no PC (novo na beta 12) ainda estão em validação. Veja [TASKS.md](TASKS.md).
 
 ## Atualizações, cancelamento e limpeza
 
@@ -88,11 +88,11 @@ Na Fila, **Cancelar vídeo**, **Cancelar pasta** e **Cancelar toda a fila** inte
 
 Na Biblioteca, **Excluir pasta** e **Excluir módulo** removem os vídeos dublados, legendas, cópias organizadas e progresso correspondentes, após confirmação. Os arquivos originais e as cópias de entrada dos projetos são preservados. Uma pasta com trabalho ativo precisa ter a fila concluída ou cancelada antes da exclusão.
 
-Para o RunPod receber os controles novos, atualize também o servidor conforme `runpod/GUIA.md`; atualizar apenas o aplicativo Windows não modifica o Pod.
+O atualizador do Windows não muda o Pod. Para o Pod receber o servidor novo, reinicie-o com a imagem `:latest`, conforme `runpod/GUIA.md`.
 
 ### Pausar e retomar
 
-Na aba Fila, use **Pausar fila** e **Retomar fila**. A pausa é cooperativa: pode aguardar um ponto seguro da etapa atual. Enquanto isso, a interface mostra **Pausando…**; depois, **Fila pausada**. O processamento continua do ponto mantido em memória ao retomar, e os próximos vídeos aguardam. Os envios podem continuar. A escolha de manter a fila pausada fica salva no ambiente. Para disponibilizar os controles no modo RunPod, atualize também o servidor do Pod.
+Na aba Fila, use **Pausar fila** e **Retomar fila**. A pausa é cooperativa: pode aguardar um ponto seguro da etapa atual. Enquanto isso, a interface mostra **Pausando…**; depois, **Fila pausada**. O processamento continua do ponto mantido em memória ao retomar, e os próximos vídeos aguardam. Os envios podem continuar. A escolha de manter a fila pausada fica salva no ambiente. Com a GPU do RunPod, pausar no app também pausa a fila do Pod.
 
 ## Ferramentas da beta 0.4
 
@@ -102,4 +102,4 @@ Na aba Fila, use **Pausar fila** e **Retomar fila**. A pausa é cooperativa: pod
 - **Limpar temporários:** mostra uma estimativa conservadora de espaço recuperável em aulas concluídas e ociosas. Mantém entradas, resultados, modelos e materiais essenciais para futuras correções.
 - **Painel RunPod:** acompanha conexão, trabalhos e GPU. Vincule em Conexão uma chave da conta com permissão `pods:read` para consultar o Pod e a tarifa em `GET https://api.runpod.io/v2/pods/{id}`. A chave é cifrada no Windows e não é enviada ao servidor do Pod. A estimativa considera a tarifa atual desde a última inicialização e exclui armazenamento; consulte a fatura no RunPod. Não há aluguel ou desligamento automático.
 
-No modo remoto, atualize também o pacote do servidor no Pod. Os dados e a fila ficam no ambiente que está processando os vídeos.
+Com a GPU do RunPod, a fila, a biblioteca e o progresso ficam no PC. Corrigir fala e prévia de voz rodam na placa do PC.
