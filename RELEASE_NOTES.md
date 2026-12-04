@@ -1,6 +1,7 @@
 # LuminaDub 0.4.0 Beta 14
 
 - Corrigido: na beta 13, toda aula mandada para a GPU do RunPod falhava na hora com "'extract' is not in list". Era um erro no novo painel de etapas. Agora o painel acende as etapas certas, e um erro nele nunca mais derruba a aula.
+- RunPod: em placas de 24 GB ou mais, a voz agora é gerada em lotes de até 32 falas de uma vez, em vez de uma por vez. Numa 3060 isso já quase dobrou a velocidade da voz; na A40 deve render mais. Reinicie o Pod para pegar a imagem nova. Para voltar ao modo antigo, use a variável DUB_QWEN_BACKEND=faster no Pod.
 
 # LuminaDub 0.4.0 Beta 13
 

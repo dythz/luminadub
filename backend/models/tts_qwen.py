@@ -516,8 +516,19 @@ class QwenTTSWrapper:
             return [results.get(c.index) for c in cues]
 
         done = 0
-        for batch in batches:
-            wavs, sr = self._generate([t for _, t in batch])
+        while batches:
+            batch = batches.pop(0)
+            try:
+                wavs, sr = self._generate([t for _, t in batch])
+            except torch.cuda.OutOfMemoryError:
+                if len(batch) == 1:
+                    raise
+                # Lote grande demais para a VRAM livre: divide ao meio e segue.
+                torch.cuda.empty_cache()
+                half = len(batch) // 2
+                logger.warning(f"[QWEN] Sem VRAM para {len(batch)} falas juntas; tentando {half} + {len(batch) - half}")
+                batches[:0] = [batch[:half], batch[half:]]
+                continue
             for (cue, text), wav in zip(batch, wavs):
                 results[cue.index] = self._finish_cue(cue, text, wav, sr, segments_dir)
             done += len(batch)

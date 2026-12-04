@@ -208,6 +208,14 @@ class Config:
         par = os.environ.get("DUB_QWEN_PARALLEL", "").strip()
         if par.isdigit() and int(par) >= 1:
             self.QWEN_PARALLEL = int(par)
+        #   set "DUB_QWEN_BACKEND=faster"  -> uma fala por vez com CUDA graphs
+        #   set "DUB_QWEN_BATCH=24"        -> falas por lote (modo transformers)
+        backend = os.environ.get("DUB_QWEN_BACKEND", "").strip().lower()
+        if backend in ("faster", "transformers"):
+            self.QWEN_BACKEND = backend
+        batch = os.environ.get("DUB_QWEN_BATCH", "").strip()
+        if batch.isdigit() and int(batch) >= 1:
+            self.QWEN_BATCH_SIZE = int(batch)
         #   set "DUB_QWEN_MODEL=1.7B"  -> força o modelo de voz grande
         size = os.environ.get("DUB_QWEN_MODEL", "").strip().upper()
         if size in QWEN_SIZES:
@@ -276,7 +284,12 @@ PROFILES: dict[str, dict] = {
     # modelo = mais rápido). Ollama ainda sai antes do TTS por segurança.
     "gpu24": {
         "EVICT_IDLE_MODELS": False,
-        "QWEN_BATCH_CHARS": 2000,
+        # Voz em lotes (transformers): numa placa grande, várias falas no mesmo
+        # lote rendem bem mais que uma por vez com CUDA graphs. Numa 3060,
+        # 24 falas por lote já saíram em 2,0s por fala contra 3,8s.
+        "QWEN_BACKEND": "transformers",
+        "QWEN_BATCH_SIZE": 16,
+        "QWEN_BATCH_CHARS": 4000,
         "WHISPER_COMPUTE_TYPE": "float16",
         "WHISPER_BEAM_SIZE": 1,
         "OLLAMA_UNLOAD_AFTER": True,
@@ -291,6 +304,8 @@ PROFILES: dict[str, dict] = {
     # Tudo fica carregado o tempo todo, inclusive o Ollama.
     "gpu48": {
         "EVICT_IDLE_MODELS": False,
+        "QWEN_BACKEND": "transformers",  # veja gpu24
+        "QWEN_BATCH_SIZE": 32,
         "QWEN_BATCH_CHARS": 10000,
         "WHISPER_COMPUTE_TYPE": "float16",
         "WHISPER_BEAM_SIZE": 1,
