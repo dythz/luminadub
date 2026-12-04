@@ -23,6 +23,7 @@ let opening = false;
 let stopping = false;
 let lastProgress = null;
 let remoteConnection = null;
+let remoteGpu = null;
 let localOrigin = null;
 let updateService;
 let updatePromptOpen = false;
@@ -78,6 +79,19 @@ async function openRemote(input, remember=false) {
   const connection=validateRemote(input);
   if (remember && !safeStorage.isEncryptionAvailable()) throw new Error('A proteção de credenciais do Windows não está disponível. Desmarque “Lembrar conexão” para usar somente nesta sessão.');
   await probeRemote(connection);
+  // Com o ambiente local instalado: modo misto. A fila e a biblioteca continuam
+  // neste PC e só a dublagem vai para a GPU do Pod (backend/remote_gpu.py).
+  if (inspectInstallation(activeRoot, requirementsHash(backend)).ready) {
+    if (uploadsInFlight) throw new Error('Aguarde o envio dos vídeos terminar antes de trocar o processamento.');
+    const previous=remoteGpu;
+    remoteGpu=connection; remoteConnection=null;
+    await stopBackend(); localOrigin=null;
+    try { await openBackend(); }
+    catch (error) { remoteGpu=previous; throw error; }
+    window.setTitle('LuminaDub — GPU RunPod');
+    if (remember) writeJsonAtomic(connectionPath,{mode:'runpod',url:connection.origin,encryptedToken:safeStorage.encryptString(connection.token).toString('base64')});
+    return;
+  }
   if (backendProcess && localOrigin) {
     const response=await fetch(localOrigin+'/api/jobs',{signal:AbortSignal.timeout(5000)});
     if (!response.ok) throw new Error('Não foi possível conferir sua fila local. Tente novamente.');
@@ -253,7 +267,11 @@ function registerIpc() {
     remoteConnection=null;
     const saved=readJson(connectionPath);if(saved)writeJsonAtomic(connectionPath,{...saved,mode:'local'});
     try {
-      if(backendProcess&&localOrigin){window.setSize(1340,900);await window.loadURL(localOrigin);}
+      if(remoteGpu){
+        if(uploadsInFlight)throw new Error('Aguarde o envio dos vídeos terminar antes de trocar o processamento.');
+        remoteGpu=null;await stopBackend();localOrigin=null;await openBackend();
+      }
+      else if(backendProcess&&localOrigin){window.setSize(1340,900);await window.loadURL(localOrigin);}
       else if(inspectInstallation(activeRoot,requirementsHash(backend)).ready)await openBackend();
       else await window.loadFile(installerPath);
       return {ok:true};
@@ -327,7 +345,8 @@ async function openBackend() {
     const locations = prepareDirectories(activeRoot);
     await window.loadFile(path.join(__dirname, 'boot.html'));
     const port = await availablePort();
-    const env = {...runtimeEnvironment(activeRoot),DUB_PORT:String(port),DUB_DESKTOP:'1'};
+    const env = {...runtimeEnvironment(activeRoot),DUB_PORT:String(port),DUB_DESKTOP:'1',
+      ...(remoteGpu?{DUB_REMOTE_GPU_URL:remoteGpu.origin,DUB_REMOTE_GPU_TOKEN:remoteGpu.token}:{})};
     const log = fs.createWriteStream(path.join(activeRoot,'logs','backend.log'),{flags:'a'});
     const stamp = () => new Date().toTimeString().slice(0,8);
     log.write(`\n${stamp()} [desktop] Iniciando o motor na porta ${port}...\n`);

@@ -105,5 +105,10 @@ fetch('/api/config').then(function(r){return r.json()}).then(function(config){
         var notice=document.createElement('div');notice.className='cloud-notice';
         notice.textContent='RunPod conectado · Seus vídeos e progresso ficam no Pod. Baixe os resultados para guardar no PC. Fechar o app não desliga o Pod.';
         document.getElementById('views').before(notice);
+    }else if(config.processing_mode==='runpod-gpu'){
+        processingButton.textContent='GPU RunPod ▾';
+        var gpuNotice=document.createElement('div');gpuNotice.className='cloud-notice';
+        gpuNotice.textContent='Dublando na placa do RunPod · Fila, biblioteca e progresso ficam neste PC. Cada aula pronta volta sozinha para a pasta do curso. Fechar o app não desliga o Pod.';
+        document.getElementById('views').before(gpuNotice);
     }
 }).catch(function(){});

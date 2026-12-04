@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>LuminaDub · Pod pronto</title>
+<style>
+:root{color-scheme:dark;--bg:#08090b;--fg:#f2f5f7;--blue:#7fb6ff;--mint:#7fe0b5;--line:#ffffff0d;--ease:cubic-bezier(.23,1,.32,1)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font-family:Geist,'Segoe UI',system-ui,sans-serif;font-size:15px;letter-spacing:-.015em;-webkit-font-smoothing:antialiased}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 60% 45% at 50% 30%,#17395a30,transparent 70%)}
+header{display:flex;align-items:center;gap:10px;padding:22px 28px;font-weight:500;letter-spacing:-.04em}
+.mark{display:flex;align-items:center;gap:3px;height:20px}
+.mark i{width:3px;border-radius:3px;background:linear-gradient(180deg,#7fb6ff,#5fd4e8 55%,#7fe0b5)}
+.mark i:nth-child(1){height:8px}.mark i:nth-child(2){height:16px}.mark i:nth-child(3){height:20px}.mark i:nth-child(4){height:12px}
+main{flex:1;display:grid;place-items:center;padding:16px}
+.card{position:relative;width:100%;max-width:520px;padding:30px;border:1px solid #ffffff14;border-radius:22px;background:linear-gradient(155deg,#151c26cc,#0d1015);box-shadow:0 20px 60px #0004,inset 0 1px 0 #ffffff05}
+.heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px}
+.label{font-size:10px;letter-spacing:.14em;color:#8297b1}
+.pill{font-size:10px;color:#9eaec2;border:1px solid #ffffff14;border-radius:30px;padding:6px 10px;display:flex;align-items:center;gap:6px}
+.pill .dot{width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px #7fe0b580}
+h1{margin:0;font-size:32px;font-weight:400;letter-spacing:-.05em;line-height:1.15}
+h1 span{background:linear-gradient(100deg,#7fb6ff,#5fd4e8 60%,#7fe0b5);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{margin:12px 0 0;font-size:13px;line-height:1.8;color:#899bad}
+.field{margin-top:24px}
+.field>span{display:block;font-size:10px;letter-spacing:.13em;color:#8297b1;margin-bottom:9px}
+.value{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 14px;min-height:50px;border:1px solid #ffffff17;border-radius:12px;background:#07090cb3}
+.value code{flex:1;min-width:0;font:13px ui-monospace,'Cascadia Mono',Consolas,monospace;color:#dce7f2;overflow-wrap:anywhere;line-height:1.5}
+.value code.secret{filter:blur(5px);transition:filter 200ms var(--ease);cursor:pointer;user-select:none}
+.value code.secret.shown{filter:none;user-select:text}
+button{font:inherit;color:inherit;cursor:pointer}
+.copy{flex-shrink:0;min-height:38px;padding:0 14px;border:1px solid #bbdcff;border-radius:9px;background:linear-gradient(180deg,#9bc9ff,#7fb6ff);box-shadow:inset 0 1px 0 #ffffff66,0 5px 25px -13px #3d8bff99;color:#102037;font-size:12px;font-weight:500;transition:transform 150ms var(--ease)}
+.copy:active{transform:scale(.96)}
+.copy.done{background:linear-gradient(180deg,#a6ead0,#7fe0b5);border-color:#c9f5e3}
+.copy:focus-visible,.value code:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+.hint{margin-top:9px;font-size:11px;color:#6d8399}
+.steps{margin:26px 0 0;padding:18px 0 0;border-top:1px solid var(--line);list-style:none;display:flex;flex-direction:column;gap:10px;font-size:12px;color:#a1aebe;counter-reset:s}
+.steps li{display:flex;gap:10px;line-height:1.6}
+.steps li::before{counter-increment:s;content:counter(s);flex-shrink:0;width:20px;height:20px;display:grid;place-items:center;border:1px solid #ffffff17;border-radius:50%;font-size:10px;color:#8ba8c4}
+.notice{margin-top:24px;padding:14px;border:1px solid #e0bb7d33;border-radius:12px;background:#e0bb7d0a;font-size:12px;line-height:1.7;color:#e0c79b}
+footer{padding:18px 28px;font-size:11px;color:#526c86;text-align:center}
+@media(max-width:480px){.card{padding:22px}h1{font-size:27px}.value{flex-wrap:wrap;padding:10px}.copy{width:100%}}
+@media(prefers-reduced-motion:reduce){.copy,.value code.secret{transition:none}}
+</style>
+</head>
+<body>
+<header><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>LuminaDub</header>
+<main>
+<section class="card">
+  <div class="heading"><span class="label">PROCESSAMENTO</span><span class="pill"><span class="dot"></span>RunPod no ar</span></div>
+  <h1>Seu Pod está <span>pronto.</span></h1>
+  <p class="lead">Copie os dois valores abaixo para a tela <b>Conecte seu Pod</b> do LuminaDub. A fila e a biblioteca continuam no seu PC; só a dublagem roda nesta placa.</p>
+
+  <div class="field">
+    <span>URL HTTPS DO POD</span>
+    <div class="value"><code id="url">{{URL}}</code><button class="copy" data-copy="url" type="button">Copiar</button></div>
+  </div>
+
+  {{TOKEN_BLOCK}}
+
+  <ol class="steps">
+    <li><span>No LuminaDub, clique em <b>Este PC ▾</b> e escolha RunPod.</span></li>
+    <li><span>Cole a URL e o token, marque <b>Lembrar conexão</b> e clique em <b>Testar e conectar</b>.</span></li>
+    <li><span>Quando terminar de usar, dê <b>Stop</b> no Pod pelo RunPod. Fechar o app não para a cobrança.</span></li>
+  </ol>
+</section>
+</main>
+<footer>LuminaDub · servidor de dublagem</footer>
+<script>
+document.querySelectorAll('.copy').forEach(function(button){
+  button.addEventListener('click',function(){
+    var text=document.getElementById(button.dataset.copy).textContent.trim();
+    var done=function(){button.textContent='Copiado';button.classList.add('done');setTimeout(function(){button.textContent='Copiar';button.classList.remove('done')},1800)};
+    if(navigator.clipboard)navigator.clipboard.writeText(text).then(done,function(){});
+  });
+});
+var secret=document.querySelector('.secret');
+if(secret){var toggle=function(){secret.classList.toggle('shown')};secret.addEventListener('click',toggle);secret.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle()}})}
+</script>
+</body>
+</html>

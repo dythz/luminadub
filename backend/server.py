@@ -82,6 +82,13 @@ CONFIG.ensure_dirs()
 from playback import PlaybackStore
 PLAYBACK = PlaybackStore(CONFIG.BASE_DIR / "data" / "playback.json")
 
+# Modo misto: o app passa a URL e o token do Pod; a fila e a biblioteca ficam
+# aqui e só a dublagem roda na GPU do RunPod (veja remote_gpu.py).
+import remote_gpu
+REMOTE = remote_gpu.from_env(os.environ) if os.environ.get("DUB_REMOTE") != "1" else None
+if REMOTE is not None:
+    logger.info(f"[RUNPOD] Dublagem na GPU do Pod {REMOTE.origin}; fila e biblioteca neste PC")
+
 
 @app.route("/api/playback")
 def playback_state():
@@ -458,10 +465,67 @@ class JobQueue(CancellationSupport, PauseSupport):
                 self._active["progress"] = progress
                 self._active["stage"] = stage
 
+    def _remote_eligible(self, job: dict) -> bool:
+        # globals().get: os testes carregam só esta classe, sem o REMOTE do módulo.
+        return globals().get("REMOTE") is not None and not job["config_overrides"].get("_studio_task")
+
+    def _prefetch_remote(self):
+        """Envia as próximas aulas da fila ao Pod enquanto a atual dubla, para
+        a GPU de lá emendar uma na outra sem esperar upload."""
+        with self._lock:
+            upcoming = [j for j in self._queue[:2] if self._remote_eligible(j)]
+        for nxt in upcoming:
+            if nxt.get("cancel_requested") or self._paused:
+                return
+            try:
+                REMOTE.submit(CONFIG.PROJECTS_DIR / nxt["project_id"], nxt["session_id"], nxt.get("filename", "video"),
+                              nxt.get("rel_path", ""), nxt["config_overrides"], lambda *a: None,
+                              lambda nxt=nxt: bool(nxt.get("cancel_requested")) or nxt.get("status") == "done")
+            except Exception as error:
+                logger.warning(f"[RUNPOD] Envio antecipado de {nxt.get('filename')} falhou: {error}")
+                return
+
+    def _execute_remote(self, job: dict):
+        sid, project_id = job["session_id"], job["project_id"]
+        logger.info(f"[RUNPOD] Job {job['id']} ({job['filename']}) vai para a GPU do Pod")
+
+        def on_progress(frac, desc=""):
+            self.update_job(sid, frac, desc)
+            sse_send(sid, "progress", {"frac": round(frac, 4), "desc": desc})
+
+        started = time.time()
+        prefetch = Thread(target=self._prefetch_remote, daemon=True, name="runpod-prefetch")
+        prefetch_started = False
+        def progress_and_prefetch(frac, desc=""):
+            nonlocal prefetch_started
+            on_progress(frac, desc)
+            if frac >= 0.02 and not prefetch_started:  # vídeo atual já está no Pod
+                prefetch_started = True
+                prefetch.start()
+        try:
+            REMOTE.run(CONFIG.PROJECTS_DIR / project_id, job, progress_and_prefetch,
+                       lambda: bool(job.get("cancel_requested")), lambda: self._paused)
+        except remote_gpu.Cancelled:
+            self._finish_cancel(job)
+            return
+        except remote_gpu.RemoteError as error:
+            job["result"], job["error"] = "error", str(error)
+            sse_send(sid, "error", {"message": str(error)})
+            return
+        output_dir = CONFIG.PROJECTS_DIR / project_id / "output"
+        files = {f.name: f"/api/file/{project_id}/output/{quote(f.name)}" for f in output_dir.iterdir() if f.is_file()}
+        with self._lock:
+            job["result"] = "ok"
+        _publish_to_library(project_id)
+        sse_send(sid, "done", {"project_id": project_id, "total_time": round(time.time() - started, 1), "files": files})
+
     def _execute(self, job: dict):
         try:
             if job.get("cancel_requested"):
                 self._finish_cancel(job)
+                return
+            if self._remote_eligible(job):
+                self._execute_remote(job)
                 return
             self._ensure_worker_alive()
             if job.get("cancel_requested"):
@@ -851,6 +915,10 @@ def list_jobs():
 @app.route("/api/warmup")
 def warmup_status():
     """Progresso do carregamento dos modelos (tela de carregamento do site)."""
+    if REMOTE is not None:
+        # Modelos ficam na placa do Pod; aqui não há nada para aquecer.
+        return jsonify({"state": "ready", "seconds": 0, "remote": True,
+                        "steps": [{"label": "Placa de vídeo do RunPod", "status": "ready", "seconds": 0}]})
     proc = job_queue._worker_process
     alive = proc is not None and proc.is_alive()
     try:
@@ -871,6 +939,14 @@ def warmup_status():
 def gpu_status():
     """Live GPU name / VRAM / temperature for the header widget."""
     import subprocess
+    if REMOTE is not None:  # mostra a placa do Pod, que é a que está dublando
+        try:
+            data = REMOTE._json("GET", "/api/gpu", timeout=5)
+            if data.get("name"):
+                data["name"] = "RunPod · " + str(data["name"])
+            return jsonify(data)
+        except Exception:
+            return jsonify({"ok": False})
     try:
         cmd = ["nvidia-smi", "--query-gpu=name,memory.used,memory.total,temperature.gpu,utilization.gpu",
                "--format=csv,noheader,nounits"]
@@ -1140,6 +1216,15 @@ def cancel_queue_jobs():
         result = job_queue.cancel_many((request.get_json(silent=True) or {}).get("sessions"))
     except ValueError:
         return jsonify({"error": "Itens da fila inválidos"}), 400
+    if REMOTE is not None:
+        # Aulas da fila que já tinham sido enviadas ao Pod antes da vez delas.
+        cancelled = {r["session_id"] for r in result if r.get("status") == "cancelled"}
+        for job in job_queue.get_all_jobs():
+            remote_file = CONFIG.PROJECTS_DIR / job["project_id"] / "remote.json"
+            if job["session_id"] in cancelled and remote_file.exists():
+                info = remote_gpu._read_json(remote_file)
+                remote_file.unlink(missing_ok=True)
+                Thread(target=REMOTE.cancel, args=(info,), daemon=True).start()
     return jsonify({"jobs": result})
 
 
@@ -1474,7 +1559,7 @@ def delete_voice(voice_id):
 def get_config():
     """Return current configuration defaults."""
     return jsonify({
-        "processing_mode": "runpod" if os.environ.get("DUB_REMOTE") == "1" else "local",
+        "processing_mode": "runpod" if os.environ.get("DUB_REMOTE") == "1" else ("runpod-gpu" if REMOTE is not None else "local"),
         "words_per_cue": CONFIG.WORDS_PER_CUE,
         "max_words_per_cue": CONFIG.MAX_WORDS_PER_CUE,
         "max_chars_per_cue": CONFIG.MAX_CHARS_PER_CUE,
@@ -1498,7 +1583,8 @@ if _IS_MAIN_PROCESS:
         WARMUP_PATH.unlink(missing_ok=True)
     except OSError:
         pass
-    job_queue._ensure_worker_alive()
+    if REMOTE is None:  # no modo misto a placa deste PC fica livre
+        job_queue._ensure_worker_alive()
     try:
         from studio import recover_commits
         recover_commits(CONFIG.PROJECTS_DIR)

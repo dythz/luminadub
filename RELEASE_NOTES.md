@@ -1,3 +1,9 @@
+# LuminaDub 0.4.0 Beta 12
+
+- Novo modo GPU RunPod: ao conectar um Pod, a fila, a biblioteca e o progresso continuam neste PC. Só a dublagem roda na placa de vídeo do RunPod, e cada aula pronta volta sozinha para a pasta do curso, como se tudo rodasse aqui. Enquanto uma aula dubla, as próximas já vão sendo enviadas para o Pod.
+- Para voltar a dublar no PC, clique em "Usar este PC" na tela de conexões.
+- A porta 5000 do Pod agora mostra uma página com a URL HTTPS e o token de conexão, prontos para copiar. Por segurança, o token só aparece até o app conectar pela primeira vez (ou por 1 hora depois que o Pod liga).
+
 # LuminaDub 0.4.0 Beta 11
 
 - O aviso de atualização aparece logo que a versão é publicada. Antes, a lista do GitHub demorava cerca de 1 hora para mostrar a versão nova e o aviso não vinha.
