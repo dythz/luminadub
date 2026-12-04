@@ -19,6 +19,7 @@ def extract_audio(project_dir: Path, config: Config, progress=None) -> StageResu
             return StageResult(success=False, error="No video file found in input/")
 
         work_dir = project_dir / "work"
+        work_dir.mkdir(parents=True, exist_ok=True)  # o adiantamento (OVERLAP) chega antes da pasta existir
         whisper_audio = work_dir / "audio_whisper.wav"
         full_audio = work_dir / "audio_full.wav"
         video_size_mb = video_path.stat().st_size / 1024 / 1024
