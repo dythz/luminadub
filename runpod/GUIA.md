@@ -12,14 +12,38 @@ Configure um **Network Volume** montado em `/workspace` para manter modelos, amb
 
 Em **Expose HTTP Ports**, adicione `5000`. Use a URL HTTPS do serviço, no formato `https://ID-5000.proxy.runpod.net`.
 
-## 2. Iniciar o servidor
+## 2. Jeito automático: template do LuminaDub (recomendado)
+
+Crie o template uma vez só. Depois, cada Pod criado a partir dele instala tudo e sobe o servidor sozinho, sem usar o terminal.
+
+1. No RunPod, abra **Secrets → Create Secret**. Nome: `luminadub_token`. Valor: uma senha longa sua, com 16 caracteres ou mais. Essa é a chave que você cola no LuminaDub, e ela é a mesma em todos os Pods.
+2. Abra **My Templates → New Template** e preencha:
+   - **Container Image:** `runpod/pytorch:2.2.0-cu1320-torch280-ubuntu2404`, a mesma imagem PyTorch que você já usa.
+   - **Container Start Command:**
+     ```
+     bash -c "curl -fsSL https://raw.githubusercontent.com/dythz/luminadub/main/runpod/bootstrap.sh | bash"
+     ```
+   - **Container Disk:** 30 GB ou mais. **Volume Mount Path:** `/workspace`.
+   - **Expose HTTP Ports:** `8888,5000`. **Expose TCP Ports:** `22`.
+   - **Environment Variables:** `LUMINADUB_TOKEN` = `{{ RUNPOD_SECRET_luminadub_token }}`.
+3. Para usar, faça **Deploy** escolhendo esse template, a GPU e o seu Network Volume.
+4. Abra a aba **Logs** do Pod. As linhas `[luminadub]` mostram o progresso. Na primeira vez, a instalação leva de 10 a 20 minutos. Nas próximas, o ambiente já está no volume e o servidor sobe em poucos minutos. Ele está pronto quando aparecer `Listening at: http://0.0.0.0:5000`.
+5. No LuminaDub, cole a URL `https://ID-DO-POD-5000.proxy.runpod.net` e a chave do Secret. Marque **Lembrar conexão**.
+
+Se você não criar o Secret, o servidor gera uma chave e mostra na aba Logs, na linha `CHAVE DO LUMINADUB`. Essa chave fica salva no volume e continua a mesma nos próximos Pods.
+
+O que o script faz fica gravado em `/workspace/luminadub/logs/pod-start.log`. Jupyter e SSH continuam funcionando normalmente.
+
+## 2b. Jeito manual: pelo terminal
 
 No terminal do Pod, prepare as ferramentas do template se necessário:
 
 ```bash
 apt-get update
-apt-get install -y git ffmpeg libsndfile1 python3-venv build-essential
+apt-get install -y git curl ffmpeg sox libsndfile1 python3-venv build-essential
 ```
+
+Em Python 3.12, o script instala o Rust sozinho na primeira vez, porque ele é necessário para compilar uma dependência de áudio.
 
 Baixe o código público e inicie:
 

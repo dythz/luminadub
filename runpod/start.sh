@@ -33,9 +33,28 @@ requirements_hash="$(sha256sum "$server_dir/requirements.txt" | cut -d' ' -f1)"
 if [[ ! -f "$work_root/runtime/.requirements-hash" ]] || [[ "$(cat "$work_root/runtime/.requirements-hash")" != "$requirements_hash" ]]; then
   "$python_bin" -m pip install --upgrade pip
   "$python_bin" -m pip install torch==2.7.1 torchaudio==2.7.1 --index-url https://download.pytorch.org/whl/cu128
+  # deepfilterlib não tem pacote pronto para Python 3.12 e compila com Rust.
+  if ! command -v cargo >/dev/null && [[ -f "$HOME/.cargo/env" ]]; then . "$HOME/.cargo/env"; fi
+  if ! command -v cargo >/dev/null; then
+    command -v curl >/dev/null || { echo 'Instale curl para baixar o Rust (veja GUIA.md).' >&2; exit 1; }
+    echo 'Instalando Rust para compilar dependências...'
+    curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+    . "$HOME/.cargo/env"
+  fi
   "$python_bin" -m pip install -r "$server_dir/requirements.txt"
   "$python_bin" -c 'import torch; assert torch.cuda.is_available(), "CUDA indisponível neste Pod"'
   printf '%s' "$requirements_hash" > "$work_root/runtime/.requirements-hash"
+fi
+# Chave fixa do template (variável LUMINADUB_TOKEN, de preferência um Secret do
+# RunPod): a mesma em todo Pod, então o app lembra dela e conecta direto.
+token_from_template=0
+if [[ -n "${LUMINADUB_TOKEN:-}" ]]; then
+  if [[ ${#LUMINADUB_TOKEN} -lt 16 || "$LUMINADUB_TOKEN" == *RUNPOD_SECRET* ]]; then
+    echo 'LUMINADUB_TOKEN precisa ter pelo menos 16 caracteres (confira o Secret no template).' >&2; exit 1
+  fi
+  printf '%s' "$LUMINADUB_TOKEN" > "$work_root/connection-token.txt"
+  token_from_template=1
+  unset LUMINADUB_TOKEN
 fi
 if [[ ! -s "$work_root/connection-token.txt" ]]; then
   "$python_bin" -c 'import secrets,sys; from pathlib import Path; Path(sys.argv[1]).write_text(secrets.token_urlsafe(32))' "$work_root/connection-token.txt"
@@ -43,6 +62,15 @@ fi
 chmod 600 "$work_root/connection-token.txt"
 export DUB_API_TOKEN="$(cat "$work_root/connection-token.txt")"
 echo "Token de conexão salvo em: $work_root/connection-token.txt"
+if [[ $token_from_template == 1 ]]; then
+  echo 'Chave de conexão: a definida em LUMINADUB_TOKEN no template.'
+else
+  echo '=================================================================='
+  echo " CHAVE DO LUMINADUB: $DUB_API_TOKEN"
+  echo ' Cole no app junto com a URL da porta 5000. Ela continua a mesma'
+  echo ' enquanto você usar este volume.'
+  echo '=================================================================='
+fi
 echo "No LuminaDub, escolha RunPod e use a URL HTTPS da porta $DUB_PORT."
 echo 'Esta janela mantém o servidor ativo. Fechar o aplicativo no PC não desliga o Pod.'
 cd "$server_dir"
