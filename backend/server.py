@@ -484,17 +484,23 @@ class JobQueue(CancellationSupport, PauseSupport):
         started = time.time()
         # O Pod só informa "Sintetizar Voz: ..." e o percentual geral; o painel
         # de etapas precisa da chave da etapa e de quando ela começou.
-        order = list(REMOTE_STAGES)
+        order = list(REMOTE_STAGES.values())
         shown = {"stage": None}
 
-        def on_progress(frac, desc=""):
-            self.update_job(sid, frac, desc)
+        def show_stage(desc):
             stage = REMOTE_STAGES.get((desc or "").split(":")[0].strip())
             if stage and stage != shown["stage"]:
                 for earlier in order[:order.index(stage)]:
                     sse_send(sid, "stage_done", {"stage": earlier})
                 sse_send(sid, "stage_start", {"stage": stage, "display": desc.split(":")[0].strip()})
                 shown["stage"] = stage
+
+        def on_progress(frac, desc=""):
+            self.update_job(sid, frac, desc)
+            try:
+                show_stage(desc)  # só enfeita o painel: nunca pode derrubar a aula
+            except Exception:
+                logger.exception("[RUNPOD] Falha ao mostrar a etapa no painel")
             elapsed = time.time() - started
             eta = elapsed / frac * (1 - frac) if frac > 0.05 else 0
             sse_send(sid, "progress", {"frac": round(frac, 4), "desc": desc,

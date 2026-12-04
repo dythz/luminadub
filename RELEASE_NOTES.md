@@ -1,3 +1,7 @@
+# LuminaDub 0.4.0 Beta 14
+
+- Corrigido: na beta 13, toda aula mandada para a GPU do RunPod falhava na hora com "'extract' is not in list". Era um erro no novo painel de etapas. Agora o painel acende as etapas certas, e um erro nele nunca mais derruba a aula.
+
 # LuminaDub 0.4.0 Beta 13
 
 - Dublando na GPU do RunPod, o painel agora acende cada etapa (transcrever, traduzir, gerar voz...) e mostra o tempo decorrido e a previsão. Antes ficava só a barra geral, com "Decorrido: 0s".
