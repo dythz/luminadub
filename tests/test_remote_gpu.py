@@ -63,6 +63,8 @@ class FakePod:
             return FakeResponse(data={})
         if path == "/api/jobs":
             self.polls += 1
+            if not self.started:
+                return FakeResponse(data={"jobs": []})
             job = self.started[-1]
             done = self.polls >= self.polls_until_done
             return FakeResponse(data={"jobs": [{
@@ -71,6 +73,8 @@ class FakePod:
                 "error": "GPU travou" if self.result == "error" else None}]})
         if path.startswith("/api/result/"):
             pid = path.rsplit("/", 1)[1]
+            if pid not in {s["project_id"] for s in self.started}:
+                return FakeResponse(data={"files": {}, "state": {}})
             return FakeResponse(data={"files": {
                 "video": f"/api/file/{pid}/output/Aula%201_dublado_pt.mp4",
                 "pt_vtt": f"/api/file/{pid}/output/pt.vtt", "en_vtt": f"/api/file/{pid}/output/en.vtt",
@@ -142,6 +146,17 @@ class RemoteGpuTests(unittest.TestCase):
             remote.run(project, job(), lambda *a: None, lambda: False, lambda: False)
             self.assertEqual(len(pod.chunks), uploads)
             self.assertEqual(len(pod.started), 1)
+
+    def test_lesson_sent_ahead_is_sent_again_after_pod_restart(self):
+        old_pod, new_pod = FakePod(), FakePod()
+        with tempfile.TemporaryDirectory() as folder:
+            project = make_project(Path(folder))
+            self.remote(old_pod).submit(project, "s", "Aula 1.mp4", "", {}, lambda *a: None, lambda: False)
+            video = self.remote(new_pod).run(project, job(), lambda *a: None, lambda: False, lambda: False)
+            self.assertTrue(video.exists())
+            self.assertEqual(len(new_pod.started), 1)
+            self.assertTrue(new_pod.chunks)
+            self.assertNotEqual(new_pod.started[0]["project_id"], old_pod.started[0]["project_id"])
 
     def test_pod_error_is_reported_and_cancel_cleans_up_pod(self):
         with tempfile.TemporaryDirectory() as folder:

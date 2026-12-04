@@ -51,6 +51,10 @@ class Cancelled(Exception):
     pass
 
 
+class Lost(RemoteError):
+    """O Pod não conhece mais a aula (foi reiniciado ou trocado)."""
+
+
 def from_env(environ) -> "RemoteGPU | None":
     origin = (environ.get("DUB_REMOTE_GPU_URL") or "").strip().rstrip("/")
     token = environ.get("DUB_REMOTE_GPU_TOKEN") or ""
@@ -216,7 +220,7 @@ class RemoteGPU:
                 result = self._result(info)
                 if self._finished(result):
                     return
-                raise RemoteError("O Pod perdeu esta aula (ele foi reiniciado?). Coloque-a na fila de novo.")
+                raise Lost("O Pod perdeu esta aula (ele foi reiniciado?). Coloque-a na fila de novo.")
             if job.get("status") == "done":
                 if job.get("result") == "ok":
                     return
@@ -290,10 +294,20 @@ class RemoteGPU:
     def run(self, project_dir: Path, job: dict, on_progress, should_stop, paused) -> Path:
         info = None
         try:
-            info = self.submit(project_dir, job["session_id"], job.get("filename", "video"),
-                               job.get("rel_path", ""), job.get("config_overrides") or {},
-                               on_progress, should_stop)
-            self.wait(info, on_progress, should_stop, paused)
+            for attempt in (1, 2):
+                info = self.submit(project_dir, job["session_id"], job.get("filename", "video"),
+                                   job.get("rel_path", ""), job.get("config_overrides") or {},
+                                   on_progress, should_stop)
+                try:
+                    self.wait(info, on_progress, should_stop, paused)
+                    break
+                except Lost:
+                    # Pod reiniciado (ou imagem trocada) depois que a aula foi
+                    # enviada adiantada: manda de novo, do zero, uma vez.
+                    if attempt == 2:
+                        raise
+                    log.warning(f"[RUNPOD] O Pod não tem mais {project_dir.name}; enviando de novo")
+                    (project_dir / "remote.json").unlink(missing_ok=True)
             video = self.fetch(project_dir, info, on_progress)
         except Cancelled:
             self.cancel(info or _read_json(project_dir / "remote.json"))

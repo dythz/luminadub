@@ -1,3 +1,7 @@
+# LuminaDub 0.4.0 Beta 15
+
+- RunPod: agora dá para reiniciar o Pod (ou trocar a imagem) no meio da fila. As aulas que já tinham sido enviadas adiantadas e se perderam no Pod são enviadas de novo sozinhas, em vez de aparecer "O Pod perdeu esta aula".
+
 # LuminaDub 0.4.0 Beta 14
 
 - Corrigido: na beta 13, toda aula mandada para a GPU do RunPod falhava na hora com "'extract' is not in list". Era um erro no novo painel de etapas. Agora o painel acende as etapas certas, e um erro nele nunca mais derruba a aula.
