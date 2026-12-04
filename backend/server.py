@@ -74,6 +74,10 @@ PLAYBACK = PlaybackStore(CONFIG.BASE_DIR / "data" / "playback.json")
 # aqui e só a dublagem roda na GPU do RunPod (veja remote_gpu.py).
 import remote_gpu
 REMOTE = remote_gpu.from_env(os.environ) if os.environ.get("DUB_REMOTE") != "1" else None
+# Nome que o Pod mostra em cada etapa (worker._STAGE_NAMES) -> chave do painel, em ordem.
+REMOTE_STAGES = {"Extrair Audio": "extract", "Separar Vocais": "separate", "Transcrever": "transcribe",
+                 "Traduzir": "translate", "Sintetizar Voz": "synthesize", "Sincronizar": "sync",
+                 "Mesclar Video": "merge"}
 if REMOTE is not None:
     logger.info(f"[RUNPOD] Dublagem na GPU do Pod {REMOTE.origin}; fila e biblioteca neste PC")
 
@@ -477,11 +481,25 @@ class JobQueue(CancellationSupport, PauseSupport):
         sid, project_id = job["session_id"], job["project_id"]
         logger.info(f"[RUNPOD] Job {job['id']} ({job['filename']}) vai para a GPU do Pod")
 
+        started = time.time()
+        # O Pod só informa "Sintetizar Voz: ..." e o percentual geral; o painel
+        # de etapas precisa da chave da etapa e de quando ela começou.
+        order = list(REMOTE_STAGES)
+        shown = {"stage": None}
+
         def on_progress(frac, desc=""):
             self.update_job(sid, frac, desc)
-            sse_send(sid, "progress", {"frac": round(frac, 4), "desc": desc})
+            stage = REMOTE_STAGES.get((desc or "").split(":")[0].strip())
+            if stage and stage != shown["stage"]:
+                for earlier in order[:order.index(stage)]:
+                    sse_send(sid, "stage_done", {"stage": earlier})
+                sse_send(sid, "stage_start", {"stage": stage, "display": desc.split(":")[0].strip()})
+                shown["stage"] = stage
+            elapsed = time.time() - started
+            eta = elapsed / frac * (1 - frac) if frac > 0.05 else 0
+            sse_send(sid, "progress", {"frac": round(frac, 4), "desc": desc,
+                                       "elapsed": round(elapsed, 1), "eta": round(eta, 1)})
 
-        started = time.time()
         prefetch = Thread(target=self._prefetch_remote, daemon=True, name="runpod-prefetch")
         prefetch_started = False
         def progress_and_prefetch(frac, desc=""):

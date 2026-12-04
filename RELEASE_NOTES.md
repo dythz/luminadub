@@ -1,3 +1,8 @@
+# LuminaDub 0.4.0 Beta 13
+
+- Dublando na GPU do RunPod, o painel agora acende cada etapa (transcrever, traduzir, gerar voz...) e mostra o tempo decorrido e a previsão. Antes ficava só a barra geral, com "Decorrido: 0s".
+- Corrigido no Pod: toda aula falhava na hora com "can only test a child process". Reinicie o Pod para ele pegar a imagem nova.
+
 # LuminaDub 0.4.0 Beta 12
 
 - Novo modo GPU RunPod: ao conectar um Pod, a fila, a biblioteca e o progresso continuam neste PC. Só a dublagem roda na placa de vídeo do RunPod, e cada aula pronta volta sozinha para a pasta do curso, como se tudo rodasse aqui. Enquanto uma aula dubla, as próximas já vão sendo enviadas para o Pod.
