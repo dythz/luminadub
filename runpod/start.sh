@@ -74,6 +74,7 @@ if [[ $token_from_template == 1 ]]; then
 else
   echo '=================================================================='
   echo " CHAVE DO LUMINADUB: $DUB_API_TOKEN"
+  # (mostrada sempre, inclusive quando já estava salva no volume)
   echo ' Cole no app junto com a URL da porta 5000. Ela continua a mesma'
   echo ' enquanto você usar este volume.'
   echo '=================================================================='

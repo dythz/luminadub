@@ -30,13 +30,14 @@ if [[ -n "${LUMINADUB_TOKEN:-}" ]]; then
   printf '%s' "$LUMINADUB_TOKEN" > "$token_file"
   echo '[luminadub] Chave de conexão: a definida em LUMINADUB_TOKEN no template.'
   unset LUMINADUB_TOKEN
-elif [[ -s "$token_file" ]]; then
-  echo "[luminadub] Chave de conexão: a já salva no volume ($token_file)."
 else
-  python -c 'import secrets,sys; open(sys.argv[1],"w").write(secrets.token_urlsafe(32))' "$token_file"
+  # Sem chave no template: usa a salva no volume (ou cria uma) e sempre
+  # mostra nos Logs do Pod, que só o dono da conta vê.
+  [[ -s "$token_file" ]] || python -c 'import secrets,sys; open(sys.argv[1],"w").write(secrets.token_urlsafe(32))' "$token_file"
   echo '=================================================================='
   echo " CHAVE DO LUMINADUB: $(cat "$token_file")"
-  echo ' Cole no app junto com a URL da porta 5000.'
+  echo ' Cole no app junto com a URL da porta 5000. Ela continua a mesma'
+  echo ' enquanto você usar este volume.'
   echo '=================================================================='
 fi
 chmod 600 "$token_file"
