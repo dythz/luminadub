@@ -1,6 +1,8 @@
 import logging
+import os
 import shutil
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -49,10 +51,14 @@ def time_sync(project_dir: Path, config: Config, progress=None) -> StageResult:
 
         # Elastic timeline: each cue starts at its SRT time or right after the
         # previous dubbed cue finishes, whichever is later — audio is never cut.
+        # The timeline is planned in order (cheap: it only needs each cue's
+        # length and the speed it gets); the FFmpeg time-stretching, which is
+        # what costs time, then runs on several CPU cores at once.
         starts: dict[int, float] = {}
         durations: dict[int, float] = {}
         prev_end = 0.0
         drifts = []
+        jobs = []  # (position, cue, synth_path, synced_path, plan, drift)
 
         for i, cue in enumerate(cues):
             synth_path = segments_dir / f"{cue.index:03d}.wav"
@@ -64,42 +70,54 @@ def time_sync(project_dir: Path, config: Config, progress=None) -> StageResult:
 
             if not synth_path.exists():
                 warnings.append(f"Cue {cue.index}: segment file not found")
-                method = "missing"
+                method_counts["missing"] = method_counts.get("missing", 0) + 1
                 start = cue.start
                 synced_path.unlink(missing_ok=True)  # don't let a stale file from an earlier run play
             else:
-                t_cue = time.time()
                 try:
-                    result = _sync_cue_audio(cue, synth_path, synced_path, config, start, next_start, drift)
+                    plan = _plan_cue(cue, get_audio_duration(synth_path), config, start, next_start, drift)
                 except Exception as e:
-                    logger.warning(f"[SYNC] Cue {cue.index} failed ({e}), leaving it silent")
-                    synced_path.unlink(missing_ok=True)
-                    result = {"ratio": 0, "speed": 0, "method": "error_silence", "duration": 0.0,
-                              "warnings": [f"Cue {cue.index} error: {e}"]}
-                cue_time = time.time() - t_cue
-                method = result["method"]
-                if result.get("warnings"):
-                    warnings.extend(result["warnings"])
-                prev_end = start + result["duration"]
-                durations[cue.index] = result["duration"]
-
-                logger.info(
-                    f"[SYNC] {i + 1}/{total} ({(i + 1) / total * 100:.0f}%) | "
-                    f"cue {cue.index} | SRT {cue.duration():.2f}s | ratio {result['ratio']:.2f} | "
-                    f"speed {result['speed']:.2f} | drift {drift:+.2f}s | method: {method} | {cue_time:.2f}s"
-                )
-
+                    plan = {"ratio": 0, "speed": 0, "method": "error_silence", "duration": 0.0,
+                            "warnings": [f"Cue {cue.index} error: {e}"]}
+                prev_end = start + plan["duration"]
+                durations[cue.index] = plan["duration"]
+                jobs.append((i, cue, synth_path, synced_path, plan, drift))
             starts[cue.index] = start
-            method_counts[method] = method_counts.get(method, 0) + 1
 
-            done = i + 1
-            elapsed = time.time() - t_start
-            avg = elapsed / done
-            remaining = avg * (total - done)
+        def _run(job):
+            i, cue, synth_path, synced_path, plan, drift = job
+            t_cue = time.time()
+            try:
+                _render_cue(synth_path, synced_path, plan, config)
+            except Exception as e:
+                logger.warning(f"[SYNC] Cue {cue.index} failed ({e}), leaving it silent")
+                synced_path.unlink(missing_ok=True)
+                plan = {**plan, "method": "error_silence", "duration": 0.0,
+                        "warnings": plan["warnings"] + [f"Cue {cue.index} error: {e}"]}
+            return job, plan, time.time() - t_cue
 
-            if progress:
-                frac = 0.05 + 0.6 * (done / total)
-                progress(frac, desc=f"Sync {done}/{total} ({done / total * 100:.0f}%) | {elapsed:.1f}s | ETA {remaining:.0f}s")
+        workers = max(1, min(int(getattr(config, "SYNC_WORKERS", 0)) or (os.cpu_count() or 2), 16))
+        done = 0
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="sync") as pool:
+            for job, plan, cue_time in pool.map(_run, jobs):
+                i, cue, _, _, _, drift = job
+                done += 1
+                if plan["method"] == "error_silence":
+                    durations[cue.index] = 0.0
+                warnings.extend(plan["warnings"])
+                method_counts[plan["method"]] = method_counts.get(plan["method"], 0) + 1
+                logger.info(
+                    f"[SYNC] {done}/{len(jobs)} ({done / max(len(jobs), 1) * 100:.0f}%) | "
+                    f"cue {cue.index} | SRT {cue.duration():.2f}s | ratio {plan['ratio']:.2f} | "
+                    f"speed {plan['speed']:.2f} | drift {drift:+.2f}s | method: {plan['method']} | {cue_time:.2f}s"
+                )
+                if progress:
+                    elapsed = time.time() - t_start
+                    remaining = elapsed / done * (len(jobs) - done)
+                    progress(0.05 + 0.6 * (done / max(len(jobs), 1)),
+                             desc=f"Sync {done}/{len(jobs)} ({done / max(len(jobs), 1) * 100:.0f}%) | "
+                                  f"{elapsed:.1f}s | ETA {remaining:.0f}s")
+        logger.info(f"[SYNC] {len(jobs)} cues processed on {workers} CPU threads")
 
         if progress:
             progress(0.70, desc="Assembling dubbed vocals track...")
@@ -156,18 +174,16 @@ def time_sync(project_dir: Path, config: Config, progress=None) -> StageResult:
         return StageResult(success=False, error=str(e))
 
 
-def _sync_cue_audio(
-    cue: SRTCue, synth_path: Path, output_path: Path, config: Config,
+def _plan_cue(
+    cue: SRTCue, synth_duration: float, config: Config,
     start: float, next_start: float, drift: float,
 ) -> dict:
     """Pick a playback speed for one cue placed at `start` (>= its SRT start).
     Never cuts or fades the speech: it may run past its own slot into the gap
     before the next cue and, if still too long, past `next_start` — the
-    caller then pushes the next cue later. Returns the resulting duration."""
-    synth_duration = get_audio_duration(synth_path)
-
+    caller then pushes the next cue later. Returns the resulting duration
+    (the stretch keeps length / speed, so it's known before running FFmpeg)."""
     if synth_duration <= 0:
-        output_path.unlink(missing_ok=True)
         return {"ratio": 0, "speed": 0, "method": "silence", "duration": 0.0,
                 "warnings": [f"Cue {cue.index}: empty audio, left silent"]}
 
@@ -193,27 +209,39 @@ def _sync_cue_audio(
         method = "none"
 
     if abs(speed - 1.0) < 0.01:
-        shutil.copy2(synth_path, output_path)
-        duration = synth_duration
+        speed_used, duration = 1.0, synth_duration
     else:
-        stretch_audio(synth_path, output_path, speed, method=config.STRETCH_METHOD)
-        duration = get_audio_duration(output_path) or synth_duration / speed
+        speed_used, duration = speed, synth_duration / speed
 
     allowed = next_start + config.SYNC_MAX_DRIFT_SEC - start
     if duration > allowed:
-        _trim_with_fade(output_path, max(allowed, 0.3))
+        keep = max(allowed, 0.3)
         warnings.append(
             f"Cue {cue.index}: {duration:.1f}s still far too long at {speed:.2f}x, trimmed to "
-            f"{max(allowed, 0.3):.1f}s to keep the dub within {config.SYNC_MAX_DRIFT_SEC:.0f}s of the video"
+            f"{keep:.1f}s to keep the dub within {config.SYNC_MAX_DRIFT_SEC:.0f}s of the video"
         )
-        return {"ratio": ratio, "speed": speed, "method": "compress+trim",
-                "duration": max(allowed, 0.3), "warnings": warnings}
+        return {"ratio": ratio, "speed": speed, "stretch": speed_used, "method": "compress+trim",
+                "duration": keep, "trim": keep, "warnings": warnings}
 
     if method == "compress+push":
         warnings.append(
             f"Cue {cue.index}: {speed:.2f}x, runs {start + duration - next_start:.1f}s into next cue (pushed later)"
         )
-    return {"ratio": ratio, "speed": speed, "method": method, "duration": duration, "warnings": warnings}
+    return {"ratio": ratio, "speed": speed, "stretch": speed_used, "method": method,
+            "duration": duration, "warnings": warnings}
+
+
+def _render_cue(synth_path: Path, output_path: Path, plan: dict, config: Config) -> None:
+    """Write the cue's audio at the planned speed (and trim, if planned)."""
+    if plan["method"] in ("silence", "error_silence"):
+        output_path.unlink(missing_ok=True)
+        return
+    if plan["stretch"] == 1.0:
+        shutil.copy2(synth_path, output_path)
+    else:
+        stretch_audio(synth_path, output_path, plan["stretch"], method=config.STRETCH_METHOD)
+    if plan.get("trim"):
+        _trim_with_fade(output_path, plan["trim"])
 
 
 def _trim_with_fade(path: Path, keep_sec: float, fade_sec: float = 0.15) -> None:
