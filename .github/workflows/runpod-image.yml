@@ -1,0 +1,42 @@
+name: Imagem do RunPod
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', 'docker/runpod/**', '.github/workflows/runpod-image.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: runpod-image
+  cancel-in-progress: true
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      # A imagem tem ~20 GB (CUDA, PyTorch e modelos); o runner precisa de espaço.
+      - name: Liberar espaço em disco
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup
+          sudo docker image prune --all --force
+          df -h /
+      - uses: actions/checkout@v6
+      - run: bash -n docker/runpod/entrypoint.sh
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/runpod/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/dythz/luminadub-runpod:latest
+            ghcr.io/dythz/luminadub-runpod:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/dythz/luminadub
+            org.opencontainers.image.description=LuminaDub para RunPod com modelos incluidos
+      - run: df -h /
