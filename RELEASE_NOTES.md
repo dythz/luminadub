@@ -2,6 +2,7 @@
 
 - Dublando na GPU do RunPod, o painel agora acende cada etapa (transcrever, traduzir, gerar voz...) e mostra o tempo decorrido e a previsão. Antes ficava só a barra geral, com "Decorrido: 0s".
 - Corrigido no Pod: toda aula falhava na hora com "can only test a child process". Reinicie o Pod para ele pegar a imagem nova.
+- Corrigido no Pod: em placas grandes (como a A40), a geração de voz travava em 57% com a placa em 100%. As 3 cópias da voz em paralelo ficavam presas; agora é uma por vez.
 
 # LuminaDub 0.4.0 Beta 12
 

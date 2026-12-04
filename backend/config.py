@@ -280,8 +280,10 @@ PROFILES: dict[str, dict] = {
         "WHISPER_COMPUTE_TYPE": "float16",
         "WHISPER_BEAM_SIZE": 1,
         "OLLAMA_UNLOAD_AFTER": True,
-        # 2 falas ao mesmo tempo (~4-5GB de VRAM por cópia do Qwen).
-        "QWEN_PARALLEL": 2,
+        # Várias cópias do Qwen em paralelo travaram numa A40 (GPU em 100% sem
+        # terminar nenhuma fala). Fica 1 até isso ser corrigido; quem quiser
+        # testar usa DUB_QWEN_PARALLEL=2.
+        "QWEN_PARALLEL": 1,
         "PIPELINE_OVERLAP": True,
         "WHISPER_BATCH_SIZE": 8,
     },
@@ -293,7 +295,7 @@ PROFILES: dict[str, dict] = {
         "WHISPER_COMPUTE_TYPE": "float16",
         "WHISPER_BEAM_SIZE": 1,
         "OLLAMA_UNLOAD_AFTER": False,
-        "QWEN_PARALLEL": 3,
+        "QWEN_PARALLEL": 1,  # veja gpu24
         "PIPELINE_OVERLAP": True,
         "WHISPER_BATCH_SIZE": 16,
     },
