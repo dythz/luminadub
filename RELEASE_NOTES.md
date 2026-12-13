@@ -1,3 +1,7 @@
+# LuminaDub 0.4.0 Beta 16
+
+- Corrigido: com a janela menor, os botões do topo passavam por cima das abas Dublar, Fila e Biblioteca. Agora o topo se ajeita sozinho: o medidor da GPU, o status e o nome do app somem aos poucos quando falta espaço, e o botão da placa vira só o ícone.
+
 # LuminaDub 0.4.0 Beta 15
 
 - Nova tela de abertura: antes de carregar qualquer coisa, o app pergunta o que você vai fazer. **Dublar** liga a IA na placa de vídeo. **Assistir** abre a Biblioteca com a placa desligada. **Os dois** dubla a fila enquanto você assiste. Aulas que ficaram na fila esperam a sua escolha; sem resposta em 30 segundos, a fila continua.
