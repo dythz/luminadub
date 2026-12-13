@@ -68,6 +68,7 @@ CONFIG = Config()
 CONFIG.ensure_dirs()
 
 from playback import PlaybackStore
+import watch_library
 PLAYBACK = PlaybackStore(CONFIG.BASE_DIR / "data" / "playback.json")
 
 # Modo misto: o app passa a URL e o token do Pod; a fila e a biblioteca ficam
@@ -165,6 +166,15 @@ def _save_rel_path(project_id: str, raw: str | None) -> None:
             json.dump({"rel_path": rel}, f, ensure_ascii=False)
     except OSError as e:
         logger.warning(f"[LIBRARY] Couldn't save folder path for {project_id}: {e}")
+
+
+def _mark_library(project_id: str, flag) -> None:
+    """Upload sent with "Só assistir" or "Dublar e assistir": the lesson shows up
+    in the Library with its original audio until (or without) a dub."""
+    if flag != "1" or not watch_library.valid_pid(project_id):
+        return
+    if not watch_library.read_meta(CONFIG.PROJECTS_DIR, project_id).get("library"):
+        watch_library.update_meta(CONFIG.PROJECTS_DIR, project_id, library=True)
 
 
 def _library_name(project_id: str, video: Path) -> str:
@@ -312,10 +322,11 @@ from library_cleanup import folder_parts, matches_folder, remove_outputs
 
 
 from queue_pause import PauseSupport
+from gpu_rest import RestSupport
 from queue_store import QueueStore
 
 
-class JobQueue(CancellationSupport, PauseSupport):
+class JobQueue(RestSupport, CancellationSupport, PauseSupport):
     """FIFO queue that runs video pipelines in a single persistent worker
     process — kept alive across jobs so loaded models (Demucs/Whisper/Qwen3-TTS,
     see models/model_cache.py) stay warm in VRAM instead of reloading from
@@ -335,6 +346,7 @@ class JobQueue(CancellationSupport, PauseSupport):
         self._emit_cancel = lambda *args: sse_send(*args)
         self._worker_stop_failed = False
         self._init_pause()
+        self._init_rest()
         self._store = QueueStore(self._cancel_root)
         self._mp_ctx = mp.get_context("spawn")
         self._job_input_queue = self._mp_ctx.Queue()
@@ -859,6 +871,7 @@ def upload():
     dest = project_dir / "input" / f.filename
     f.save(str(dest))
     _save_rel_path(project_id, request.form.get("rel_path"))
+    _mark_library(project_id, request.form.get("library"))
 
     return jsonify({"project_id": project_id, "filename": f.filename})
 
@@ -890,6 +903,7 @@ def upload_chunk():
     (project_dir / "output").mkdir(exist_ok=True)
 
     _save_rel_path(project_id, request.form.get("rel_path"))
+    _mark_library(project_id, request.form.get("library"))
     chunk_path = chunks_dir / f"chunk_{chunk_index:05d}"
     chunk.save(str(chunk_path))
     logger.info(f"[UPLOAD] Chunk {chunk_index+1}/{total_chunks} for {filename} (project {project_id})")
@@ -921,7 +935,23 @@ def upload_chunk():
 @app.route("/api/jobs")
 def list_jobs():
     """List all queue jobs (active, queued, recent done)."""
-    return jsonify({"jobs": job_queue.get_all_jobs(), "pause": job_queue.pause_state()})
+    return jsonify({"jobs": job_queue.get_all_jobs(), "pause": job_queue.pause_state(), "rest": job_queue.rest_state()})
+
+
+@app.route("/api/gpu/rest", methods=["GET", "POST"])
+def gpu_rest():
+    """Placa em descanso: a fila não começa aulas novas e os modelos saem da placa."""
+    if request.method == "GET":
+        return jsonify(job_queue.rest_state())
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or type(data.get("resting")) is not bool:
+        return jsonify({"error": "Informe resting como true ou false"}), 400
+    try:
+        start = job_queue._ensure_worker_alive if REMOTE is None else None
+        return jsonify(job_queue.set_resting(data["resting"], start_worker=start))
+    except OSError:
+        logger.exception("Não foi possível salvar o descanso da placa")
+        return jsonify({"error": "Não foi possível salvar. Tente novamente."}), 500
 
 
 @app.route("/api/warmup")
@@ -931,6 +961,10 @@ def warmup_status():
         # Modelos ficam na placa do Pod; aqui não há nada para aquecer.
         return jsonify({"state": "ready", "seconds": 0, "remote": True,
                         "steps": [{"label": "Placa de vídeo do RunPod", "status": "ready", "seconds": 0}]})
+    if job_queue.resting and job_queue._active is None:
+        # Só assistindo: nada de carregar modelos na placa.
+        return jsonify({"state": "ready", "seconds": 0, "resting": True,
+                        "steps": [{"label": "Placa de vídeo em descanso", "status": "ready", "seconds": 0}]})
     proc = job_queue._worker_process
     alive = proc is not None and proc.is_alive()
     try:
@@ -1001,8 +1035,55 @@ def list_downloads():
                         "url": url,
                         "download_url": url + "?download=1",
                     })
+    videos.extend(watch_library.originals(
+        CONFIG.PROJECTS_DIR,
+        has_dub=lambda pid: _dubbed_video(pid) is not None
+                and not (CONFIG.PROJECTS_DIR / pid / "cancelled.json").exists(),
+    ))
     videos.sort(key=lambda v: v["modified"], reverse=True)
     return jsonify({"videos": videos})
+
+
+def _is_local_request() -> bool:
+    """Only the desktop app on this PC may point the Library at files on disk."""
+    host = os.environ.get("DUB_HOST", "127.0.0.1")
+    return host in ("127.0.0.1", "localhost", "::1") and request.remote_addr in ("127.0.0.1", "::1")
+
+
+@app.route("/api/library/add-local", methods=["POST"])
+def library_add_local():
+    """"Só assistir" no app: registra as aulas pelo caminho no PC, sem copiar."""
+    if not _is_local_request():
+        return jsonify({"error": "Disponível só no app do PC"}), 403
+    items = (request.get_json(silent=True) or {}).get("files")
+    if not isinstance(items, list) or not items or len(items) > 5000:
+        return jsonify({"error": "Nenhum vídeo enviado"}), 400
+    added, errors = watch_library.add_local(CONFIG.PROJECTS_DIR, items, _safe_rel_path)
+    return jsonify({"added": added, "errors": errors[:20]})
+
+
+@app.route("/api/original/<project_id>")
+def serve_original(project_id):
+    """The original video of a Library lesson (with byte ranges, for seeking)."""
+    video = watch_library.source_video(CONFIG.PROJECTS_DIR, project_id)
+    if video is None or not watch_library.read_meta(CONFIG.PROJECTS_DIR, project_id).get("library"):
+        return jsonify({"error": "Not found"}), 404
+    mime = {".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime",
+            ".mkv": "video/x-matroska", ".avi": "video/x-msvideo"}.get(video.suffix.lower())
+    if request.args.get("download"):
+        return send_file(str(video), mimetype=mime, as_attachment=True, download_name=video.name)
+    return send_file(str(video), mimetype=mime, conditional=True)
+
+
+@app.route("/api/original/<project_id>/subtitles.vtt")
+def serve_original_subtitles(project_id):
+    """The course's own .srt (next to the video), as WebVTT for the player."""
+    video = watch_library.source_video(CONFIG.PROJECTS_DIR, project_id)
+    srt = watch_library.source_subtitles(video) if video else None
+    if srt is None:
+        return jsonify({"error": "Not found"}), 404
+    with open(srt, "r", encoding="utf-8-sig", errors="replace") as f:
+        return Response(watch_library.srt_to_vtt(f.read()), mimetype="text/vtt")
 
 
 def _dubbed_video(project_id: str) -> Path | None:
@@ -1025,6 +1106,8 @@ def video_thumb(project_id):
     library. Extracted once with ffmpeg and cached in data/thumbs."""
     import subprocess
     video = _dubbed_video(project_id)
+    if video is None and watch_library.read_meta(CONFIG.PROJECTS_DIR, project_id).get("library"):
+        video = watch_library.source_video(CONFIG.PROJECTS_DIR, project_id)
     if video is None:
         return jsonify({"error": "Not found"}), 404
     thumb = THUMBS_DIR / f"{project_id}.jpg"
@@ -1125,6 +1208,8 @@ def _delete_library_projects(ids):
     try:
         for pid in ids:
             remove_outputs(CONFIG.PROJECTS_DIR, LIBRARY_DIR, THUMBS_DIR, pid, _project_meta(pid).get("rel_path", ""))
+            if _project_meta(pid).get("library"):  # tira da Biblioteca; o vídeo do PC fica
+                watch_library.update_meta(CONFIG.PROJECTS_DIR, pid, library=False)
             PLAYBACK.remove_many([pid])
             removed.append(pid)
     except (OSError, ValueError):
@@ -1150,7 +1235,7 @@ def delete_download(project_id):
     import re
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", project_id):
         return jsonify({"error": "Projeto inválido"}), 400
-    if not (CONFIG.PROJECTS_DIR / project_id / "output").exists():
+    if not (CONFIG.PROJECTS_DIR / project_id / "output").exists() and not _project_meta(project_id).get("library"):
         return jsonify({"error": "Not found"}), 404
     return _delete_library_projects([project_id])
 
@@ -1250,6 +1335,10 @@ def start_pipeline():
         return jsonify({"error": "project_id required"}), 400
 
     input_dir = CONFIG.PROJECTS_DIR / project_id / "input"
+    try:  # aula adicionada só para assistir: o vídeo do PC entra agora
+        watch_library.copy_source_to_input(CONFIG.PROJECTS_DIR, project_id, _link_or_copy)
+    except OSError as e:
+        logger.warning(f"[START] Couldn't copy the original of {project_id}: {e}")
     if not input_dir.exists() or not any(input_dir.iterdir()):
         return jsonify({"error": "Upload incompleto: video nao encontrado no servidor. Reenvie o arquivo."}), 400
 
@@ -1395,6 +1484,13 @@ def get_result(project_id):
     }
 
     result["files"] = {}
+    if video_file is None and _project_meta(project_id).get("library"):
+        original = watch_library.source_video(CONFIG.PROJECTS_DIR, project_id)
+        if original is not None:
+            result["original"] = True
+            result["original_video"] = f"/api/original/{project_id}"
+            if watch_library.source_subtitles(original):
+                result["original_vtt"] = f"/api/original/{project_id}/subtitles.vtt"
     for name, path in file_map.items():
         if path and path.exists():
             # Use relative URL instead of absolute filesystem path
@@ -1595,8 +1691,9 @@ if _IS_MAIN_PROCESS:
         WARMUP_PATH.unlink(missing_ok=True)
     except OSError:
         pass
-    if REMOTE is None:  # no modo misto a placa deste PC fica livre
-        job_queue._ensure_worker_alive()
+    # A placa só é usada depois da escolha na tela de abertura ("Dublar" liga o
+    # aquecimento pelo /api/warmup; "Só assistir" deixa a placa em descanso).
+    job_queue.hold_for_choice(45)
     try:
         from studio import recover_commits
         recover_commits(CONFIG.PROJECTS_DIR)

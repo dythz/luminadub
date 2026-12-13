@@ -12,6 +12,7 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 from queue_cancel import CancellationSupport
 from queue_store import QueueStore
+from gpu_rest import RestSupport
 from queue_pause import PauseSupport, PauseGate
 
 
@@ -36,7 +37,7 @@ class QueuePauseTests(unittest.TestCase):
         self.events, self.published = [], []
         source = ast.parse((Path(__file__).resolve().parents[1] / "backend/server.py").read_text(encoding="utf-8"))
         node = next(n for n in source.body if isinstance(n, ast.ClassDef) and n.name == "JobQueue")
-        namespace = dict(QueueStore=QueueStore, CancellationSupport=CancellationSupport, PauseSupport=PauseSupport, Lock=Lock, Thread=Thread, mp=mp, time=time,
+        namespace = dict(QueueStore=QueueStore, CancellationSupport=CancellationSupport, RestSupport=RestSupport, PauseSupport=PauseSupport, Lock=Lock, Thread=Thread, mp=mp, time=time,
                          logger=logging.getLogger("pause-test"), CONFIG=SimpleNamespace(PROJECTS_DIR=self.root),
                          _project_meta=lambda pid: {}, sse_send=lambda *event: self.events.append(event),
                          _publish_to_library=self.published.append, sse_queues={}, TERMINAL_EVENTS=("done", "error", "cancelled", "stage_error"))

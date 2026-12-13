@@ -1,5 +1,9 @@
 # LuminaDub 0.4.0 Beta 15
 
+- Nova tela de abertura: antes de carregar qualquer coisa, o app pergunta o que você vai fazer. **Dublar** liga a IA na placa de vídeo. **Assistir** abre a Biblioteca com a placa desligada. **Os dois** dubla a fila enquanto você assiste. Aulas que ficaram na fila esperam a sua escolha; sem resposta em 30 segundos, a fila continua.
+- Só assistir: um curso pode entrar na Biblioteca sem ser dublado, com o áudio original e a legenda .srt que vem junto. No app do PC o vídeo não é copiado: ele toca direto da pasta do curso. Depois, o botão "Dublar o curso" põe essas aulas na fila sem enviar de novo.
+- Dublar e assistir: as aulas já aparecem na Biblioteca em inglês enquanto esperam na fila. Cada uma troca sozinha para a versão dublada quando fica pronta, no mesmo ponto em que você parou.
+- Placa em descanso (botão no topo): a fila não começa aulas novas e os modelos saem da placa de vídeo. A aula que já está dublando termina antes. No modo GPU RunPod, a fila para de mandar aulas ao Pod (para parar de pagar, dê Stop no Pod no RunPod).
 - RunPod: agora dá para reiniciar o Pod (ou trocar a imagem) no meio da fila. As aulas que já tinham sido enviadas adiantadas e se perderam no Pod são enviadas de novo sozinhas, em vez de aparecer "O Pod perdeu esta aula".
 
 # LuminaDub 0.4.0 Beta 14

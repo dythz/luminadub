@@ -1,0 +1,30 @@
+/* Seletor "O que fazer com as aulas" — mesmo trilho segmentado das opções */
+.mode-pick .seg-ctl button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;white-space:nowrap}
+.mode-pick .seg-ctl .material-symbols-outlined{font-size:17px;flex-shrink:0}
+.mode-pick .seg-ctl button.on .material-symbols-outlined{color:#BFE0FF}
+@media(max-width:560px){.mode-pick .seg-ctl button{font-size:12px;gap:4px}.mode-pick .seg-ctl .material-symbols-outlined{display:none}}
+details.adv[hidden]{display:none}
+/* Aula na Biblioteca ainda com o áudio original */
+.orig-tag{flex-shrink:0;font-size:10px;line-height:1;padding:4px 6px;border-radius:6px;background:rgba(255,255,255,.06);color:#a6b3c3;font-weight:500;letter-spacing:.01em}
+.orig-tag.dubbing{background:rgba(61,139,255,.14);color:#9cc8ff}
+.dub-these{color:#C9D1D9}
+/* Placa em descanso: só o ícone no topo; o texto aparece em telas largas */
+.gpu-rest{display:inline-flex;align-items:center;justify-content:center;gap:0;flex-shrink:0;font-size:0;width:34px;height:34px;padding:0;white-space:nowrap}
+.gpu-rest .material-symbols-outlined{font-size:18px;color:#7FE0B5}
+.gpu-rest.resting{color:#C9D1D9}
+.gpu-rest.resting .material-symbols-outlined{color:#A9B7FF}
+@media(min-width:1280px){.gpu-rest{font-size:11px;gap:6px;width:auto;height:auto;padding:7px 12px 7px 9px}.gpu-rest .material-symbols-outlined{font-size:16px}}
+.rest-notice{display:flex;align-items:center;gap:12px;margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(120,130,255,.08);border:1px solid rgba(169,183,255,.22);color:#C9D1D9;font-size:12.5px;line-height:1.5}
+.rest-notice[hidden]{display:none}
+.rest-notice>.material-symbols-outlined{font-size:20px;color:#A9B7FF}
+/* Abertura: Dublar / Assistir / Os dois */
+.start-choice{display:flex;flex-direction:column;gap:10px}
+.start-choice[hidden]{display:none}
+.start-opt{display:flex;align-items:center;gap:12px;width:100%;padding:10px 16px 10px 10px;text-align:left}
+.start-txt{display:flex;flex-direction:column;min-width:0}
+.start-txt b{font-size:14.5px;font-weight:600;letter-spacing:-.01em}
+.start-txt small{font-size:12px;color:#A9B4BF;margin-top:2px}
+.glaze-cta .start-txt small{color:rgba(255,255,255,.78)}
+.start-note{min-height:16px;margin-top:4px;font-size:11.5px;color:#8B939B;text-align:center}
+.start-opt.glaze .btn-tile{background:linear-gradient(180deg,#1E2530,#151A21);border:1px solid rgba(127,182,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.start-opt.glaze .btn-tile .material-symbols-outlined{color:#7FB6FF}

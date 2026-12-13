@@ -444,6 +444,7 @@ body.ready .rise{opacity:1;transform:none;filter:none;
 </style>
 <link rel="stylesheet" href="/static/courses.css">
 <link rel="stylesheet" href="/static/management.css">
+<link rel="stylesheet" href="/static/watch.css">
 <style id="simple-ui">
 /* Layout simples: sem brilhos, grade de fundo nem títulos animados. */
 .hero-blob,.grid-lines{display:none!important}
@@ -468,6 +469,7 @@ body{background-image:none!important}
 <div class="wave" id="introWave" aria-hidden="true"></div>
 <div class="splash-brand mt-7"><span class="dot-brand"></span>LuminaDub</div>
 <p class="mt-2 text-[13px] text-on-surface-variant text-center" id="warmupTitle">Iniciando...</p>
+<div id="startChoice" class="start-choice mt-7 w-full" hidden></div>
 <div id="warmupSteps" class="splash-steps mt-7 w-full"></div>
 <div class="splash-hair mt-6"><span id="warmupBar"></span></div>
 <div class="mt-2.5 w-full flex items-center justify-between text-[11px] font-label text-on-surface-variant">
@@ -1200,7 +1202,7 @@ var review=null;
 function openFolderReview(files,ignored,tooBig){
     files.sort(naturalSort);
     var doneSet={},queuedSet={};
-    (allDownloads||[]).forEach(function(v){if(v.rel_path)doneSet[v.rel_path]=1});
+    (allDownloads||[]).forEach(function(v){if(v.rel_path&&!v.original)doneSet[v.rel_path]=1});
     (lastJobs||[]).forEach(function(j){if(j.rel_path&&j.status!=='done')queuedSet[j.rel_path]=1});
     videoFiles.forEach(function(f){queuedSet[relPathOf(f)]=1});
     var roots={};
@@ -1661,7 +1663,7 @@ function drawDownloads(){
 }
 
 // ── CHUNKED UPLOAD ──
-async function uploadInChunks(file, fileIdx, totalFiles, signal){
+async function uploadInChunks(file, fileIdx, totalFiles, signal, toLibrary){
     var CHUNK=10*1024*1024; // 10 MB per chunk
     // No app local o navegador so abre 6 conexoes com o servidor: 2 envios
     // em paralelo deixam folga para a biblioteca tocar video durante o envio.
@@ -1685,6 +1687,7 @@ async function uploadInChunks(file, fileIdx, totalFiles, signal){
         fd.append('filename',file.name);
         if(relPathOf(file)!==file.name)fd.append('rel_path',relPathOf(file));
         if(pid)fd.append('project_id',pid);
+        if(toLibrary)fd.append('library','1'); // aparece na Biblioteca antes de dublar
         for(var attempt=0;attempt<MAX_RETRY;attempt++){
             try{
                 var resp=await fetch('/api/upload/chunk',{method:'POST',body:fd,signal:signal});
@@ -1848,9 +1851,12 @@ async function loadResults(pid){
         cancelUpNext();
         openPlayer(pid);
         var videoEl=document.getElementById('resultVideo');
-        if(resultFiles.video){videoEl.src=resultFiles.video;videoEl.play().catch(function(){})}
-        setSubtitleTrack(videoEl,resultFiles.pt_vtt);
-        if(resultFiles.video)document.getElementById('dlVideo').href=resultFiles.video+'?download=1';
+        // Aula da Biblioteca ainda sem dublagem: toca o original, com a legenda do curso.
+        var src=resultFiles.video||data.original_video;
+        if(src){videoEl.src=src;videoEl.play().catch(function(){})}
+        setSubtitleTrack(videoEl,resultFiles.pt_vtt||data.original_vtt);
+        if(data.original){var mod=document.getElementById('plModule');mod.textContent=(mod.textContent?mod.textContent+' · ':'')+'Áudio original'}
+        if(src)document.getElementById('dlVideo').href=src+'?download=1';
         if(resultFiles.pt_srt)document.getElementById('dlPtSrt').href=resultFiles.pt_srt;
         if(resultFiles.en_srt)document.getElementById('dlEnSrt').href=resultFiles.en_srt;
         setupVideoPlayer(videoEl);
@@ -2080,7 +2086,9 @@ function pollWarmup(){
         if(Date.now()-warmupStart>2500){clearInterval(warmupTimer);warmupTimer=null;finishSplash()}
     });
 }
-warmupTimer=setInterval(pollWarmup,1000);pollWarmup();
+// O aquecimento só começa depois da escolha na abertura (watch.js: Dublar / Assistir / Os dois).
+function beginWarmup(){if(warmupTimer)return;warmupStart=Date.now();warmupTimer=setInterval(pollWarmup,1000);pollWarmup();}
+setTimeout(function(){if(!window.startChoiceShown)beginWarmup()},4000);
 
 // ── GPU WIDGET ──
 function pollGpu(){
@@ -2138,6 +2146,7 @@ renderQueue();renderDownloads();
 </script>
 <script src="/static/courses.js"></script>
 <script src="/static/management.js"></script>
+<script src="/static/watch.js"></script>
 <script src="/static/desktop-updates.js"></script>
 <script src="/static/studio-ui.js"></script>
 <div id="toasts"></div>

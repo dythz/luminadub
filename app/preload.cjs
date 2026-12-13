@@ -1,5 +1,5 @@
 'use strict';
-const {contextBridge, ipcRenderer} = require('electron');
+const {contextBridge, ipcRenderer, webUtils} = require('electron');
 contextBridge.exposeInMainWorld('luminadub', Object.freeze({
   getSetup:() => ipcRenderer.invoke('setup:get'),
   chooseFolder:() => ipcRenderer.invoke('setup:choose-folder'),
@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('luminadub', Object.freeze({
   checkUpdates:() => ipcRenderer.invoke('updates:check'),
   getUpdateState:() => ipcRenderer.invoke('updates:state'),
   setUploadState:busy => ipcRenderer.send('uploads:state',busy===true),
+  // Caminho do vídeo no PC, para "Só assistir" tocar o arquivo sem copiar.
+  filePath:file => { try { return webUtils.getPathForFile(file) || ''; } catch { return ''; } },
   onUpdateState:listener => {
     const handler=(_event,value)=>listener(value);
     ipcRenderer.on('updates:state',handler);
