@@ -40,7 +40,6 @@ if hasattr(asyncio, "WindowsSelectorEventLoopPolicy"):
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 from config import Config
-from pipeline import DubbingPipeline
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(levelname)s: %(message)s", datefmt="%H:%M:%S")
 logger = logging.getLogger("server")
@@ -354,6 +353,9 @@ class JobQueue(RestSupport, CancellationSupport, PauseSupport):
         # Dicas "o próximo da fila é X" pro worker adiantar as primeiras etapas
         # dele enquanto o atual gera a voz (config.PIPELINE_OVERLAP).
         self._prefetch_queue = self._mp_ctx.Queue()
+        # Seta quando já existe aula esperando: o worker para de aquecer os
+        # modelos entre uma etapa e outra e começa o vídeo na hora.
+        self._warmup_hold = self._mp_ctx.Event()
         self._worker_process = None
         self._worker_lock = Lock()
         # Mirrors worker.MAX_JOBS_PER_WORKER — see _retire_worker_if_due below.
@@ -364,9 +366,14 @@ class JobQueue(RestSupport, CancellationSupport, PauseSupport):
             if self._worker_process is not None and self._worker_process.is_alive():
                 return
             import worker as _worker_module
+            # Com aula na fila, o aquecimento não pode atrasar o vídeo.
+            if self._active is not None or self._queue:
+                self._warmup_hold.set()
+            else:
+                self._warmup_hold.clear()
             self._worker_process = self._mp_ctx.Process(
                 target=_worker_module.run_persistent,
-                args=(self._job_input_queue, self._event_queue, self._prefetch_queue),
+                args=(self._job_input_queue, self._event_queue, self._prefetch_queue, self._warmup_hold),
                 daemon=False,
             )
             self._worker_process.start()
@@ -545,6 +552,9 @@ class JobQueue(RestSupport, CancellationSupport, PauseSupport):
 
     def _execute(self, job: dict):
         try:
+            # Tem trabalho de verdade: o aquecimento em andamento deve parar
+            # entre uma etapa e outra em vez de segurar o vídeo.
+            self._warmup_hold.set()
             if job.get("cancel_requested"):
                 self._finish_cancel(job)
                 return

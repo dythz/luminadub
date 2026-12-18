@@ -165,6 +165,31 @@ def _model_key(config: Config, use_fast: bool, slot: int = 0) -> tuple:
     return key if slot == 0 else key + (f"slot{slot}",)
 
 
+def _prefetch_weights(model_path: str) -> None:
+    """Lê os pesos em sequência antes de carregar.
+
+    Num HD, leitura sequencial é muito mais rápida do que os acessos
+    espalhados que o carregamento faz; o arquivo fica no cache do sistema e o
+    from_pretrained seguinte roda quase todo da memória. Num SSD custa poucos
+    segundos e não atrapalha."""
+    folder = Path(model_path)
+    if not folder.is_dir():
+        return
+    files = sorted(folder.rglob("*.safetensors"))
+    if not files:
+        return
+    t0 = time.time()
+    total = 0
+    try:
+        for file in files:
+            with open(file, "rb") as fh:
+                while chunk := fh.read(32 * 1024 * 1024):
+                    total += len(chunk)
+    except OSError:
+        return
+    logger.info(f"[QWEN] {total / 1024**3:.1f} GB de pesos lidos em sequência em {time.time() - t0:.1f}s")
+
+
 def _build_model(config: Config, use_fast: bool):
     from transformers.utils import logging as hf_logging
     # qwen_tts logs "<x>_config is None" on every load and every batch, and
@@ -174,6 +199,7 @@ def _build_model(config: Config, use_fast: bool):
     from config import qwen_torch_dtype
     dtype = qwen_torch_dtype(config) if config.DEVICE != "cpu" else torch.float32
     logger.info(f"[QWEN] Loading {config.QWEN_TTS_MODEL} ({'CUDA graphs' if use_fast else 'transformers'}, {str(dtype).replace('torch.', '')})...")
+    _prefetch_weights(config.QWEN_TTS_MODEL)
     if use_fast:
         # Same weights, decode loop replayed as CUDA graphs: ~2x the
         # throughput of batched transformers generation on a 3060, less VRAM.
@@ -256,10 +282,13 @@ class QwenTTSWrapper:
         self.config = config
         self.model = None
         self.prompt = None
+        # Vozes extras (uma por pessoa detectada no vídeo), por id "S1", "S2"...
+        self.prompts: dict[str, list] = {}
         self.fast = None
         self.fast_pool = []
 
-    def load(self, reference_audio: str, ref_text: str | None = None, br_accent: bool = False) -> None:
+    def load(self, reference_audio: str, ref_text: str | None = None, br_accent: bool = False,
+             voices: dict[str, str] | None = None) -> None:
         self.fast = None
         self.fast_pool = []
         use_fast = _fast_available(self.config)
@@ -299,6 +328,18 @@ class QwenTTSWrapper:
             x_vector_only_mode=not ref_text,
         )
         logger.info(f"[QWEN] Voice prompt ready ({'ICL' if ref_text else 'x-vector only'})")
+        # Mais de uma pessoa no vídeo: cada uma clona a própria voz.
+        for speaker, ref in (voices or {}).items():
+            if not ref or ref == reference_audio:
+                continue
+            try:
+                self.prompts[speaker] = self.model.create_voice_clone_prompt(
+                    ref_audio=ref, x_vector_only_mode=True,
+                )
+            except Exception as e:
+                logger.warning(f"[QWEN] Voz de {speaker} falhou ({e}); usando a do narrador")
+        if self.prompts:
+            logger.info(f"[QWEN] {len(self.prompts) + 1} vozes prontas: narrador + {', '.join(self.prompts)}")
 
     def _br_accent_prompt(self, reference_audio: str):
         """Timbre from the reference voice, speaking style from a pt-BR example.
@@ -380,13 +421,15 @@ class QwenTTSWrapper:
             ref_text=text,
         )]
 
-    def _generate(self, texts: list[str], fast=None, **kwargs) -> tuple[list[np.ndarray], int]:
+    def _generate(self, texts: list[str], fast=None, prompt=None, **kwargs) -> tuple[list[np.ndarray], int]:
         # The checkpoint allows 8192 codec frames (~11 min) per item, and a batch
         # runs until its longest item stops — so one cue that never stops holds
         # the whole batch for minutes. Cap at a bit over the "broken" threshold:
         # a runaway gets cut early and still fails _looks_broken, so it's retried.
         if fast is None:
             fast = self.fast
+        if prompt is None:
+            prompt = self.prompt
         if fast is not None:
             # CUDA-graph path decodes one item at a time (no batching).
             wavs, sr = [], 24000
@@ -394,7 +437,7 @@ class QwenTTSWrapper:
                 out, sr = fast.generate_voice_clone(
                     text=t,
                     language=self.config.QWEN_LANGUAGE,
-                    voice_clone_prompt=self.prompt,
+                    voice_clone_prompt=prompt,
                     max_new_tokens=int(_CODEC_FPS * _max_expected_seconds(t) * 1.15) + 12,
                     temperature=kwargs.get("temperature", self.config.QWEN_TEMPERATURE),
                     append_silence=False,
@@ -407,7 +450,7 @@ class QwenTTSWrapper:
         return self.model.generate_voice_clone(
             text=texts,
             language=[self.config.QWEN_LANGUAGE] * len(texts),
-            voice_clone_prompt=self.prompt * len(texts),
+            voice_clone_prompt=prompt * len(texts),
             **kwargs,
         )
 
@@ -416,7 +459,7 @@ class QwenTTSWrapper:
         too_short = dur < _MIN_SEC_FOR_TEXT and len(text.strip()) >= 4  # "Ok." can be short
         return too_short or dur > _max_expected_seconds(text)
 
-    def _finish_cue(self, cue, text, wav, sr, segments_dir: Path, fast=None) -> str:
+    def _finish_cue(self, cue, text, wav, sr, segments_dir: Path, fast=None, prompt=None) -> str:
         """Retry a broken take (babble/too short), trim silence, write the wav."""
         wav = np.asarray(wav, dtype=np.float32)
         attempt = 0
@@ -426,7 +469,7 @@ class QwenTTSWrapper:
                 f"[QWEN] Cue {cue.index}: {len(wav) / sr:.1f}s for {len(text)} chars, retry {attempt}"
             )
             retry, sr = self._generate(
-                [text], fast=fast,
+                [text], fast=fast, prompt=prompt,
                 temperature=max(self.config.QWEN_TEMPERATURE - 0.2 * attempt, 0.3),
             )
             wav = np.asarray(retry[0], dtype=np.float32)
@@ -441,7 +484,7 @@ class QwenTTSWrapper:
         long cue at the end). A copy that errors puts its cue back and stops;
         whatever is left is finished one at a time on the first copy."""
         jobs: queue.Queue = queue.Queue()
-        for item in sorted(todo, key=lambda ct: len(ct[1]), reverse=True):
+        for item in sorted(todo, key=lambda ctp: len(ctp[1]), reverse=True):
             jobs.put(item)
         total = len(todo)
         lock = threading.Lock()
@@ -453,15 +496,15 @@ class QwenTTSWrapper:
             with torch.cuda.stream(stream):
                 while True:
                     try:
-                        cue, text = jobs.get_nowait()
+                        cue, text, prompt = jobs.get_nowait()
                     except queue.Empty:
                         return
                     try:
-                        wavs, sr = self._generate([text], fast=fast)
-                        path = self._finish_cue(cue, text, wavs[0], sr, segments_dir, fast=fast)
+                        wavs, sr = self._generate([text], fast=fast, prompt=prompt)
+                        path = self._finish_cue(cue, text, wavs[0], sr, segments_dir, fast=fast, prompt=prompt)
                     except Exception as e:
                         logger.warning(f"[QWEN] Parallel copy failed on cue {cue.index} ({e}); handing it back")
-                        jobs.put((cue, text))
+                        jobs.put((cue, text, prompt))
                         return
                     with lock:
                         results[cue.index] = path
@@ -480,36 +523,49 @@ class QwenTTSWrapper:
 
         # Leftovers (every copy failed): finish them on the main copy, one by one.
         while not jobs.empty():
-            cue, text = jobs.get_nowait()
-            wavs, sr = self._generate([text])
-            results[cue.index] = self._finish_cue(cue, text, wavs[0], sr, segments_dir)
+            cue, text, prompt = jobs.get_nowait()
+            wavs, sr = self._generate([text], prompt=prompt)
+            results[cue.index] = self._finish_cue(cue, text, wavs[0], sr, segments_dir, prompt=prompt)
             done[0] += 1
             if progress:
                 progress(done[0] / total, f"{done[0]}/{total} cues")
 
-    def synthesize_batch(self, cues: list[SRTCue], segments_dir: Path, progress=None) -> list[str | None]:
+    def synthesize_batch(self, cues: list[SRTCue], segments_dir: Path, progress=None,
+                         speaker_of: dict | None = None) -> list[str | None]:
+        speaker_of = speaker_of or {}
         items = [(c, _clean_text(c.text)) for c in cues]
         results: dict[int, str | None] = {}
         batch_size = self.config.QWEN_BATCH_SIZE
-        # Sorted by length so each batch holds similar-length cues: a batch takes
-        # as long as its longest cue, so mixing one long line with short ones
-        # leaves the GPU padding the short ones for nothing.
-        todo = sorted(((c, t) for c, t in items if t), key=lambda ct: len(ct[1]))
+
+        # Uma fila por pessoa: cada lote usa o prompt da voz certa.
+        groups: dict[str, list] = {}
         for c, t in items:
             if not t:
                 results[c.index] = None
+                continue
+            groups.setdefault(speaker_of.get(c.index, ""), []).append((c, t))
 
-        # Batch by text length as well as count: VRAM grows with the longest
-        # output in the batch, and 8 long cues at once is what filled a 12GB card.
-        batches, cur, cur_chars = [], [], 0
-        for item in todo:
-            if cur and (len(cur) >= batch_size or cur_chars + len(item[1]) > self.config.QWEN_BATCH_CHARS):
-                batches.append(cur)
-                cur, cur_chars = [], 0
-            cur.append(item)
-            cur_chars += len(item[1])
-        if cur:
-            batches.append(cur)
+        # Sorted by length so each batch holds similar-length cues: a batch takes
+        # as long as its longest cue, so mixing one long line with short ones
+        # leaves the GPU padding the short ones for nothing.
+        todo = []
+        batches: list[tuple] = []
+        for speaker, group in groups.items():
+            prompt = self.prompts.get(speaker, self.prompt)
+            group.sort(key=lambda ct: len(ct[1]))
+            todo.extend((c, t, prompt) for c, t in group)
+
+            # Batch by text length as well as count: VRAM grows with the longest
+            # output in the batch, and 8 long cues at once is what filled a 12GB card.
+            cur, cur_chars = [], 0
+            for item in group:
+                if cur and (len(cur) >= batch_size or cur_chars + len(item[1]) > self.config.QWEN_BATCH_CHARS):
+                    batches.append((prompt, cur))
+                    cur, cur_chars = [], 0
+                cur.append(item)
+                cur_chars += len(item[1])
+            if cur:
+                batches.append((prompt, cur))
 
         if len(self.fast_pool) > 1 and len(todo) > 1:
             self._synthesize_parallel(todo, segments_dir, results, progress)
@@ -517,9 +573,9 @@ class QwenTTSWrapper:
 
         done = 0
         while batches:
-            batch = batches.pop(0)
+            prompt, batch = batches.pop(0)
             try:
-                wavs, sr = self._generate([t for _, t in batch])
+                wavs, sr = self._generate([t for _, t in batch], prompt=prompt)
             except torch.cuda.OutOfMemoryError:
                 if len(batch) == 1:
                     raise
@@ -527,10 +583,10 @@ class QwenTTSWrapper:
                 torch.cuda.empty_cache()
                 half = len(batch) // 2
                 logger.warning(f"[QWEN] Sem VRAM para {len(batch)} falas juntas; tentando {half} + {len(batch) - half}")
-                batches[:0] = [batch[:half], batch[half:]]
+                batches[:0] = [(prompt, batch[:half]), (prompt, batch[half:])]
                 continue
             for (cue, text), wav in zip(batch, wavs):
-                results[cue.index] = self._finish_cue(cue, text, wav, sr, segments_dir)
+                results[cue.index] = self._finish_cue(cue, text, wav, sr, segments_dir, prompt=prompt)
             done += len(batch)
             if progress:
                 progress(done / max(len(todo), 1), f"{done}/{len(todo)} cues")
@@ -540,6 +596,7 @@ class QwenTTSWrapper:
     def unload(self):
         # Model stays in model_cache for the next job; drop per-video voice state.
         self.prompt = None
+        self.prompts = {}
         self.model = None
         self.fast = None
         self.fast_pool = []

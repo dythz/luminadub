@@ -374,7 +374,10 @@ def _write_warmup(path, status: dict) -> None:
         pass
 
 
-def warmup_models() -> None:
+def warmup_models(hold=None) -> None:
+    """Carrega os modelos antes do 1º vídeo. Se `hold` (multiprocessing.Event)
+    for setado no meio, uma aula entrou na fila: para o aquecimento e deixa o
+    vídeo começar, carregando o resto sob demanda."""
     log = logging.getLogger("dubbing")
     from config import Config
     config = Config()
@@ -395,6 +398,9 @@ def warmup_models() -> None:
     _write_warmup(path, status)
     t_all = time.time()
     for step in steps:
+        if hold is not None and hold.is_set():
+            log.info("[WARMUP] Aula na fila: parando o aquecimento para começar o vídeo")
+            break
         step["status"] = "loading"
         _write_warmup(path, status)
         t0 = time.time()
@@ -433,6 +439,9 @@ def warmup_models() -> None:
         step["seconds"] = round(time.time() - t0, 1)
         log.info(f"[WARMUP] {step['label']}: {step['status']} in {step['seconds']}s")
         _write_warmup(path, status)
+    for step in steps:
+        if step["status"] == "pending":
+            step["status"] = "skipped"  # carrega quando o vídeo precisar
     status["state"] = "ready"
     status["seconds"] = round(time.time() - t_all, 1)
     _write_warmup(path, status)
@@ -458,7 +467,7 @@ def _exit_with_server(interval: float = 2.0) -> None:
     threading.Thread(target=watch, daemon=True, name="server-watchdog").start()
 
 
-def run_persistent(job_queue, event_queue, prefetch_queue=None) -> None:
+def run_persistent(job_queue, event_queue, prefetch_queue=None, warmup_hold=None) -> None:
     """Long-lived worker loop — processes jobs one at a time from job_queue,
     in the SAME process, so module-level model caches (models/model_cache.py)
     stay warm across videos instead of reloading Demucs/Whisper/Qwen3-TTS from
@@ -472,7 +481,7 @@ def run_persistent(job_queue, event_queue, prefetch_queue=None) -> None:
     logger.info(f"[PERSISTENT WORKER] Started, PID {os.getpid()}")
     _exit_with_server()
     try:
-        warmup_models()
+        warmup_models(warmup_hold)
     except Exception:
         logger.exception("[WARMUP] Failed; models will load on demand")
     jobs_done = 0

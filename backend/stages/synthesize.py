@@ -78,17 +78,21 @@ def _qwen_reference(project_dir, config, progress):
 
 
 def _synthesize_qwen(project_dir, config, cues, segments_dir, progress):
+    from models.diarization import load_speaker_voices
     from models.tts_qwen import QwenTTSWrapper
 
     reference_audio, ref_text, br_accent = _qwen_reference(project_dir, config, progress)
     if not reference_audio:
         return StageResult(success=False, error="No reference audio for Qwen3-TTS voice cloning.")
+    voices, speaker_of = load_speaker_voices(project_dir / "work")
+    if voices:
+        logger.info(f"[SYNTHESIZE] {len(voices)} vozes detectadas no vídeo: {', '.join(sorted(voices))}")
 
     if progress:
         progress(0.05, desc="Loading Qwen3-TTS...")
     t_load_start = time.time()
     wrapper = QwenTTSWrapper(config)
-    wrapper.load(reference_audio=reference_audio, ref_text=ref_text, br_accent=br_accent)
+    wrapper.load(reference_audio=reference_audio, ref_text=ref_text, br_accent=br_accent, voices=voices)
     t_load = time.time() - t_load_start
     logger.info(f"[SYNTHESIZE] Qwen3-TTS loaded in {t_load:.1f}s")
     # Qwen pronto (sem captura de CUDA graph rolando): o worker pode começar a
@@ -107,7 +111,8 @@ def _synthesize_qwen(project_dir, config, cues, segments_dir, progress):
             progress(0.10 + frac * 0.85, desc=desc)
 
     try:
-        output_paths = wrapper.synthesize_batch(cues, segments_dir, progress=_cue_progress)
+        output_paths = wrapper.synthesize_batch(cues, segments_dir, progress=_cue_progress,
+                                               speaker_of=speaker_of)
     except Exception as e:
         wrapper.unload()
         return StageResult(success=False, error=str(e))

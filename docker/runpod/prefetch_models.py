@@ -11,6 +11,7 @@ QWEN_EXTRA = ["Qwen/Qwen3-TTS-Tokenizer-12Hz"]  # baixado junto se existir
 WHISPER = "large-v3-turbo"
 TRANSLATION = "Helsinki-NLP/opus-mt-tc-big-en-pt"
 DEMUCS = "htdemucs"
+SPEAKER = "microsoft/wavlm-base-plus-sv"
 
 
 def qwen():
@@ -41,6 +42,11 @@ def demucs():
 def deepfilter():
     from df.enhance import init_df
     init_df()
+
+
+def speaker():
+    from huggingface_hub import snapshot_download
+    print(snapshot_download(SPEAKER))
 
 
 if __name__ == "__main__":

@@ -5,9 +5,9 @@
    tocar dublada (o progresso continua o mesmo). No app do PC nada é copiado
    para assistir: o player lê o arquivo direto da pasta do curso. */
 var WATCH_MODES={
-    dub:{label:'Iniciar dublagem',icon:'bolt',review:'Dublar',hint:'Dubla as aulas. Elas aparecem na Biblioteca quando ficam prontas.'},
-    both:{label:'Dublar e assistir',icon:'bolt',review:'Dublar e assistir',hint:'Já dá para assistir em inglês. Cada aula troca para a versão dublada quando fica pronta.'},
-    watch:{label:'Adicionar à Biblioteca',icon:'play_circle',review:'Assistir',hint:'Só para assistir com o áudio original, com a placa de vídeo em descanso. Dá para dublar depois.'}
+    dub:{label:'Iniciar dublagem',icon:'bolt',review:'Dublar'},
+    both:{label:'Dublar e assistir',icon:'bolt',review:'Dublar e assistir'},
+    watch:{label:'Adicionar à Biblioteca',icon:'play_circle',review:'Assistir'}
 };
 var watchMode=WATCH_MODES[loadPrefs().mode]?loadPrefs().mode:'dub';
 var watchBusy=false;
@@ -21,7 +21,7 @@ var watchBusy=false;
         '<button type="button" data-mode="dub" role="radio"><span class="material-symbols-outlined">record_voice_over</span>Dublar</button>'+
         '<button type="button" data-mode="both" role="radio"><span class="material-symbols-outlined">queue_play_next</span>Dublar e assistir</button>'+
         '<button type="button" data-mode="watch" role="radio"><span class="material-symbols-outlined">play_circle</span>Só assistir</button>'+
-        '</div><p id="modeHint" class="opt-hint"></p>';
+        '</div>';
     anchor.before(box);
     box.querySelectorAll('[data-mode]').forEach(function(b){b.onclick=function(){setWatchMode(b.getAttribute('data-mode'))}});
 })();
@@ -37,7 +37,6 @@ function setWatchMode(mode){
         var on=b.getAttribute('data-mode')===mode;
         b.className=on?OPT_ON:OPT_OFF;b.setAttribute('aria-checked',String(on));
     });
-    setHint('modeHint',WATCH_MODES[mode].hint);
     // Só assistir não usa tradutor nem voz.
     var adv=document.querySelector('#view-dub details.adv');if(adv)adv.hidden=mode==='watch';
     var btn=document.getElementById('startBtn');

@@ -35,6 +35,7 @@ RUN python $LUMINADUB_HOME/prefetch_models.py qwen
 RUN python $LUMINADUB_HOME/prefetch_models.py whisper
 RUN python $LUMINADUB_HOME/prefetch_models.py translation
 RUN python $LUMINADUB_HOME/prefetch_models.py demucs deepfilter
+RUN python $LUMINADUB_HOME/prefetch_models.py speaker
 
 COPY backend/ $LUMINADUB_HOME/server/
 COPY docker/runpod/entrypoint.sh $LUMINADUB_HOME/entrypoint.sh

@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 from dataclasses import dataclass, field
 
@@ -134,6 +135,20 @@ class Config:
 
     # Reference audio enhancement (denoise the cloning clip if it's noisy)
     ENHANCE_REFERENCE_AUDIO: bool = True
+
+    # --- Vozes por pessoa (diarização) ---
+    # Detecta quantas pessoas falam no vídeo e clona uma voz para cada uma.
+    DIARIZE_SPEAKERS: bool = True
+    SPEAKER_MODEL: str = "microsoft/wavlm-base-plus-sv"
+    # Distância de cosseno entre duas vozes: abaixo disso é a mesma pessoa.
+    SPEAKER_CLUSTER_THRESHOLD: float = 0.32
+    # Silêncio que separa uma fala da outra ao juntar as palavras.
+    SPEAKER_GAP: float = 0.5
+    SPEAKER_MIN_SECONDS: float = 0.8
+    SPEAKER_MAX: int = 4
+    # Tamanho do clipe usado para clonar a voz de cada pessoa.
+    SPEAKER_REF_MIN: float = 3.0
+    SPEAKER_REF_MAX: float = 12.0
 
     # Time sync
     MAX_SPEED_RATIO: float = 1.5
@@ -334,23 +349,65 @@ _detected: tuple | None = None
 _logged = False
 
 
+def _gpu_from_torch(torch) -> tuple[str, int] | None:
+    if not torch.cuda.is_available():
+        return None
+    props = torch.cuda.get_device_properties(0)
+    return props.name, props.total_memory // (1024 * 1024)
+
+
+def _gpu_from_smi() -> tuple[str, int] | None:
+    """Nome e VRAM pela nvidia-smi, SEM importar o PyTorch.
+
+    Importar o torch custa caro (dezenas de segundos num HD), e o servidor da
+    interface só precisa do perfil para ajustar as configurações: quem carrega
+    os modelos é o processo worker, depois."""
+    import subprocess
+    cmd = ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"]
+    # Pod com várias placas: a mesma que o CUDA do servidor enxerga.
+    visible = os.environ.get("CUDA_VISIBLE_DEVICES", "").split(",")[0].strip()
+    if visible.isdigit():
+        cmd += ["-i", visible]
+    result = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=15)
+    if result.returncode != 0:
+        return None
+    line = result.stdout.strip().splitlines()[0]
+    name, memory = line.rsplit(",", 1)
+    return name.strip(), int(memory)
+
+
 def detect_profile() -> tuple[str, int, str]:
     """Olha a GPU 0 e escolhe o perfil pela VRAM. Retorna (perfil, vram_mb, nome).
     Resultado guardado: Config() é criado várias vezes por processo."""
     global _detected
     if _detected is not None:
         return _detected
-    try:
-        import torch
-        if not torch.cuda.is_available():
+    found = None
+    torch = sys.modules.get("torch")
+    if torch is not None:
+        # Já carregado (worker, teste): é a visão exata que o processo tem.
+        try:
+            found = _gpu_from_torch(torch)
+        except Exception:
+            found = None
+        if found is None:
             _detected = ("cpu", 0, "CPU")
             return _detected
-        props = torch.cuda.get_device_properties(0)
-        vram_mb = props.total_memory // (1024 * 1024)
-        name = props.name
-    except Exception:
+    else:
+        try:
+            found = _gpu_from_smi()
+        except Exception:
+            found = None
+        if found is None:
+            try:
+                import torch
+                found = _gpu_from_torch(torch)
+            except Exception:
+                found = None
+    if found is None:
         _detected = ("cpu", 0, "CPU")
         return _detected
+    name, vram_mb = found
     # Margens: uma "12GB" reporta ~12288MB, uma "24GB" ~24564MB, etc.
     if vram_mb < 10500:
         profile = "gpu8"

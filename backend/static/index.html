@@ -2028,7 +2028,7 @@ function togglePip(){
 // A tela de abertura fica ate os modelos estarem prontos (ou ate "Continuar mesmo assim").
 var warmupStart=Date.now(),warmupDismissed=false,warmupTimer=null,warmupWasShown=false,splashDone=false,warmupPolls=0;
 var SPLASH_MIN_MS=1400;
-var WARMUP_ICON={pending:['radio_button_unchecked','text-on-surface-variant',''],loading:['progress_activity','text-primary-fixed animate-spin',''],ready:['check_circle','text-tertiary','FILL'],error:['error','text-error','FILL']};
+var WARMUP_ICON={pending:['radio_button_unchecked','text-on-surface-variant',''],loading:['progress_activity','text-primary-fixed animate-spin',''],ready:['check_circle','text-tertiary','FILL'],error:['error','text-error','FILL'],skipped:['schedule','text-on-surface-variant','']};
 function finishSplash(){
     if(splashDone)return;splashDone=true;
     document.body.classList.add('ready');
@@ -2051,11 +2051,11 @@ function drawWarmup(st){
             var ic=WARMUP_ICON[s.status]||WARMUP_ICON.pending,row=document.createElement('div');
             row.className='splash-step '+(s.status||'pending');
             row.innerHTML='<span class="material-symbols-outlined '+ic[1]+'" style="font-size:18px;'+(ic[2]?"font-variation-settings:'FILL' 1":'')+'">'+ic[0]+'</span><span></span><span class="meta">'+(s.seconds!=null?s.seconds+'s':(s.status==='loading'?'carregando':''))+'</span>';
-            row.children[1].textContent=String(s.label||'').replace('Separacao','Separação')+(s.status==='error'?' (carrega quando precisar)':'');
+            row.children[1].textContent=String(s.label||'').replace('Separacao','Separação')+(s.status==='error'?' (carrega quando precisar)':(s.status==='skipped'?' (carrega no vídeo)':''));
             box.appendChild(row);
         });
     }
-    var done=steps.filter(function(s){return s.status==='ready'||s.status==='error'}).length;
+    var done=steps.filter(function(s){return s.status==='ready'||s.status==='error'||s.status==='skipped'}).length;
     var bar=document.getElementById('warmupBar');
     if(bar)bar.style.width=Math.max(3,Math.round((steps.length?done/steps.length:0.03)*100))+'%';
     var t=document.getElementById('warmupTime');if(t)t.textContent=fmt((Date.now()-warmupStart)/1000);
@@ -2068,8 +2068,11 @@ function pollWarmup(){
         setHeaderStatus(ready?'Pronto':'Carregando IA...',ready?'#5FD4E8':'#3D8BFF',ready?'rgba(95,212,232,0.1)':'rgba(61,139,255,0.1)');
         if(!ready){
             warmupWasShown=true;
-            document.getElementById('warmupTitle').textContent='Preparando os modelos de IA na placa de vídeo';
+            var title=document.getElementById('warmupTitle');if(title)title.textContent='Preparando os modelos de IA na placa de vídeo';
             if(sp&&Date.now()-warmupStart>3000)sp.classList.add('waiting');
+            // Depois de um tempo, deixa a pessoa usar o site: o carregamento
+            // continua em segundo plano e o status fica no topo.
+            if(!warmupDismissed&&Date.now()-warmupStart>30000){hideWarmup(false);toast('Os modelos continuam carregando em segundo plano','info')}
             return;
         }
         clearInterval(warmupTimer);warmupTimer=null;

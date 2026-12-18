@@ -100,6 +100,7 @@ Na aba Fila, use **Pausar fila** e **Retomar fila**. A pausa é cooperativa: pod
 - **Gerar prévia de voz:** selecione um vídeo ou curso e use o botão ao lado de Iniciar. Apenas o primeiro vídeo é preparado; a primeira fala traduzida gera um áudio para ouvir na fila. A seleção continua disponível para iniciar o curso completo.
 - **Corrigir fala:** abra uma aula no player, escolha a fala, edite o texto e gere uma prévia. Ao aplicar, só aquela voz é sintetizada; a sincronização e a montagem do vídeo são refeitas. Aulas antigas sem segmentos de voz precisam ser geradas novamente.
 - **Limpar temporários:** mostra uma estimativa conservadora de espaço recuperável em aulas concluídas e ociosas. Mantém entradas, resultados, modelos e materiais essenciais para futuras correções.
+- **Vozes por pessoa:** o áudio é analisado e cada pessoa que fala ganha uma voz clonada própria na dublagem. Com uma pessoa só (o caso comum das aulas), nada muda. A contagem aparece no progresso da transcrição.
 - **Painel RunPod:** acompanha conexão, trabalhos e GPU. Vincule em Conexão uma chave da conta com permissão `pods:read` para consultar o Pod e a tarifa em `GET https://api.runpod.io/v2/pods/{id}`. A chave é cifrada no Windows e não é enviada ao servidor do Pod. A estimativa considera a tarifa atual desde a última inicialização e exclui armazenamento; consulte a fatura no RunPod. Não há aluguel ou desligamento automático.
 
 Com a GPU do RunPod, a fila, a biblioteca e o progresso ficam no PC. Corrigir fala e prévia de voz rodam na placa do PC.

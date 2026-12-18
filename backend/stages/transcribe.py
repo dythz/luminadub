@@ -61,13 +61,22 @@ def transcribe(project_dir: Path, config: Config, progress=None) -> StageResult:
         finally:
             wrapper.unload()
 
+        # Quantas pessoas falam no vídeo: cada uma ganha uma voz na dublagem.
+        speakers = {"count": 0}
+        if config.DIARIZE_SPEAKERS:
+            from models.diarization import detect_speakers
+            speakers = detect_speakers(
+                audio_path, words, cues, config, work_dir,
+                progress=(lambda frac, desc="": progress(0.7 + 0.25 * frac, desc=desc)) if progress else None,
+            )
+
         if progress:
             progress(1.0, desc=f"Transcription complete: {len(cues)} cues")
 
         return StageResult(
             success=True,
             output_paths=[srt_path, words_path],
-            metadata={"cue_count": len(cues), "word_count": len(words)},
+            metadata={"cue_count": len(cues), "word_count": len(words), "speakers": speakers.get("count", 0)},
         )
     except Exception as e:
         return StageResult(success=False, error=str(e))

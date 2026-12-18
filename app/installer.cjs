@@ -147,6 +147,8 @@ class Installer {
           'fd.are_symlinks_supported = lambda *a, **kw: False',
           'from huggingface_hub import snapshot_download',
           `snapshot_download("Qwen/Qwen3-TTS-12Hz-${qwenSize}-Base", local_dir=sys.argv[1])`,
+          // Modelo que conta quantas pessoas falam no vídeo (uma voz por pessoa).
+          'snapshot_download("microsoft/wavlm-base-plus-sv")',
         ].join('\n');
         await execute(locations.python, ['-c', python, locations.model]);
       });
