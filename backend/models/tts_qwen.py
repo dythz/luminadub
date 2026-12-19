@@ -53,6 +53,21 @@ def _max_expected_seconds(text: str) -> float:
     return _MAX_SEC_BASE + chars * _MAX_SEC_PER_CHAR
 
 
+def _normalize_voice(wav: np.ndarray) -> np.ndarray:
+    """Mesmo volume para todas as falas (e para todas as pessoas do vídeo)."""
+    if len(wav) == 0:
+        return wav
+    rms = float(np.sqrt(np.mean(np.square(wav.astype(np.float64)))))
+    if rms <= 1e-6:
+        return wav
+    gain_db = max(-_MAX_GAIN_DB, min(_MAX_GAIN_DB, _TARGET_RMS_DBFS - 20 * np.log10(rms)))
+    out = wav * (10 ** (gain_db / 20))
+    peak = float(np.max(np.abs(out)))
+    if peak > 0.98:
+        out = out * (0.98 / peak)
+    return out.astype(np.float32)
+
+
 def _trim_silence(wav: np.ndarray, sr: int, pad_ms: float = 80.0) -> np.ndarray:
     """Cut leading/trailing silence and faint tail noise."""
     frame = int(sr * 0.02)
@@ -75,6 +90,12 @@ REF_MAX_SEC = 12.0
 REF_MAX_GAP_SEC = 0.4
 _MIN_SEC_FOR_TEXT = 0.3  # non-empty text that comes out shorter than this was dropped
 _CODEC_FPS = 24000 / 1920  # Qwen3-TTS 12Hz tokenizer: 12.5 codec frames per second of audio
+# Volume das falas: vozes diferentes saem com níveis diferentes e a dublagem
+# pulava de volume. Deixa cada fala no mesmo RMS, com ganho limitado para não
+# levantar o ruído de uma fala fraca.
+_TARGET_RMS_DBFS = -20.0
+_MAX_GAIN_DB = 6.0
+_SILENT_RMS_DBFS = -45.0
 
 
 def pick_reference_window(en_cues: list[SRTCue], score_fn=None) -> tuple[float, float, str] | None:
@@ -433,7 +454,8 @@ class QwenTTSWrapper:
     def _looks_broken(self, wav: np.ndarray, sr: int, text: str) -> bool:
         dur = len(wav) / sr
         too_short = dur < _MIN_SEC_FOR_TEXT and len(text.strip()) >= 4  # "Ok." can be short
-        return too_short or dur > _max_expected_seconds(text)
+        silent = bool(len(wav)) and float(np.sqrt(np.mean(np.square(wav.astype(np.float64))))) < 10 ** (_SILENT_RMS_DBFS / 20)
+        return too_short or silent or dur > _max_expected_seconds(text)
 
     def _finish_cue(self, cue, text, wav, sr, segments_dir: Path, fast=None, prompt=None) -> str:
         """Retry a broken take (babble/too short), trim silence, write the wav."""
@@ -449,7 +471,7 @@ class QwenTTSWrapper:
                 temperature=max(self.config.QWEN_TEMPERATURE - 0.2 * attempt, 0.3),
             )
             wav = np.asarray(retry[0], dtype=np.float32)
-        wav = _trim_silence(wav, sr)
+        wav = _normalize_voice(_trim_silence(wav, sr))
         out_path = segments_dir / f"{cue.index:03d}.wav"
         sf.write(str(out_path), wav, sr)
         return str(out_path)
