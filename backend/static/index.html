@@ -60,7 +60,9 @@ input,textarea,select,[contenteditable="true"]{-webkit-user-select:text;user-sel
 .folder-chip.drop-done{animation:folder-pop .55s ease}
 @keyframes folder-pop{0%{transform:scale(.92)}45%{transform:scale(1.12)}100%{transform:scale(1)}}
 .course-card{transition:transform .18s ease,opacity .18s ease}
-.course-card.dragging{opacity:.4;transform:scale(.97) rotate(-.4deg)}
+.course-card.dragging{opacity:.35;transform:scale(.96)}
+/* Imagem que acompanha o mouse: opaca, com sombra e inclinação (a padrão é translúcida). */
+.drag-ghost{position:fixed;top:-1000px;left:-1000px;z-index:-1;pointer-events:none;opacity:1!important;transform:rotate(2deg) scale(1.02);box-shadow:0 22px 50px rgba(0,0,0,.65);border:1px solid rgba(127,182,255,.45);border-radius:18px;overflow:hidden;background:#111317}
 @media (prefers-reduced-motion: reduce){.folder-chip.drop-on,.folder-chip.drop-done{animation:none}}
 .folder-dialog{width:min(520px,calc(100vw - 32px))}
 .folder-dialog-head{display:flex;align-items:center;gap:11px;margin-bottom:14px}
@@ -1669,7 +1671,19 @@ function folderDownloadCard(root,vids,searching){
     div.className='queue-item course-card';
     // Arraste o cartão do curso para uma pasta na barra de cima.
     div.draggable=true;
-    div.addEventListener('dragstart',function(e){e.dataTransfer.setData('text/plain',root);e.dataTransfer.effectAllowed='move';div.classList.add('dragging')});
+    div.addEventListener('dragstart',function(e){
+        e.dataTransfer.setData('text/plain',root);e.dataTransfer.effectAllowed='move';
+        div.classList.add('dragging');
+        // O drag image padrão é translúcido; usa uma cópia opaca do cartão.
+        try{
+            var ghost=div.cloneNode(true);
+            ghost.classList.add('drag-ghost');ghost.classList.remove('dragging');
+            ghost.style.width=div.offsetWidth+'px';
+            document.body.appendChild(ghost);
+            e.dataTransfer.setDragImage(ghost,32,28);
+            setTimeout(function(){ghost.remove()},0);
+        }catch(err){}
+    });
     div.addEventListener('dragend',function(){div.classList.remove('dragging')});
     var coverPid=vids[Math.floor(vids.length/3)].project_id;
     div.innerHTML='<div class="course-cover" style="--c1:'+col.c1+';--c2:'+col.c2+';--cx:'+col.cx+'"><img class="cover-frame" alt="" loading="lazy" decoding="async" src="/api/thumb/'+encodeURIComponent(coverPid)+'" onload="this.classList.add(&quot;loaded&quot;)" onerror="this.remove()"><span class="course-initials"></span><span class="pill">'+vids.length+' aula'+(vids.length!==1?'s':'')+'</span></div>'+
