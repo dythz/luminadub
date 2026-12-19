@@ -69,6 +69,7 @@ border:1px solid rgba(127,182,255,.5);box-shadow:0 24px 60px rgba(0,0,0,.6);
 transform:scale(.94) rotate(-.6deg);transition:transform .2s cubic-bezier(.34,1.56,.64,1),left .05s linear,top .05s linear;
 animation:none!important}
 .drag-floating.pulled{transform:scale(1.05) rotate(1.4deg)}
+body.is-dragging-card,body.is-dragging-card *{cursor:grabbing!important}
 @media (prefers-reduced-motion: reduce){.drag-floating{transition:none}}
 /* Imagem que acompanha o mouse: opaca, com sombra e inclinação (a padrão é translúcida). */
 .drag-ghost{position:fixed;top:0;left:0;z-index:-1;pointer-events:none;opacity:1!important;transform:none!important;box-shadow:0 18px 44px rgba(0,0,0,.55);border:1px solid rgba(127,182,255,.35);border-radius:18px;overflow:hidden;background:#111317;
@@ -2016,6 +2017,7 @@ function editLibraryFolder(folder){
 var dragFloating=null;
 function startFloatingDrag(source,x,y){
     stopFloatingDrag();
+    document.body.classList.add('is-dragging-card');
     var ghost=source.cloneNode(true);
     ghost.className='queue-item course-card drag-floating';
     ghost.style.width=source.offsetWidth+'px';
@@ -2029,10 +2031,17 @@ function moveFloatingDrag(x,y){
     if(!dragFloating)return;
     dragFloating.style.left=(x-28)+'px';dragFloating.style.top=(y-24)+'px';
 }
-function stopFloatingDrag(){if(dragFloating){dragFloating.remove();dragFloating=null}}
-document.addEventListener('dragover',function(e){moveFloatingDrag(e.clientX,e.clientY)},true);
+function stopFloatingDrag(){if(dragFloating){dragFloating.remove();dragFloating=null}document.body.classList.remove('is-dragging-card')}
+document.addEventListener('dragover',function(e){
+    moveFloatingDrag(e.clientX,e.clientY);
+    if(!dragFloating)return;
+    // Aceitar em qualquer lugar evita o cursor de "proibido" do Windows; as
+    // ações de soltar continuam só nos chips de pasta e nos cartões.
+    e.preventDefault();
+    try{e.dataTransfer.dropEffect='move'}catch(err){}
+},true);
 document.addEventListener('dragend',stopFloatingDrag,true);
-document.addEventListener('drop',stopFloatingDrag,true);
+document.addEventListener('drop',function(e){if(dragFloating)e.preventDefault();stopFloatingDrag()},true);
 
 // Arrastar um curso sobre outro troca a ordem (a ordenação vira "Manual").
 var draggingRoot='';
