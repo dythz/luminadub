@@ -6,13 +6,14 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-import numpy as np
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
-
-from models.diarization import (  # noqa: E402
-    cluster_embeddings, cues_to_speakers, load_speaker_voices, speech_segments,
-)
+try:  # numpy/scipy não existem no CI leve, que só instala flask e psutil
+    import numpy as np
+    from models.diarization import (  # noqa: E402
+        cluster_embeddings, cues_to_speakers, load_speaker_voices, speech_segments,
+    )
+except ImportError as error:
+    raise unittest.SkipTest(f"sem dependências de áudio: {error}")
 
 
 def cue(index, start, end):
