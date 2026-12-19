@@ -64,7 +64,7 @@ input,textarea,select,[contenteditable="true"]{-webkit-user-select:text;user-sel
 .course-card.drop-before{box-shadow:-4px 0 0 0 #5FD4E8}
 .course-card.drop-after{box-shadow:4px 0 0 0 #5FD4E8}
 /* Imagem que acompanha o mouse: opaca, com sombra e inclinação (a padrão é translúcida). */
-.drag-ghost{position:fixed;top:-1000px;left:-1000px;z-index:-1;pointer-events:none;opacity:1!important;transform:none!important;box-shadow:0 18px 44px rgba(0,0,0,.55);border:1px solid rgba(127,182,255,.35);border-radius:18px;overflow:hidden;background:#111317;
+.drag-ghost{position:fixed;top:0;left:0;z-index:-1;pointer-events:none;opacity:1!important;transform:none!important;box-shadow:0 18px 44px rgba(0,0,0,.55);border:1px solid rgba(127,182,255,.35);border-radius:18px;overflow:hidden;background:#111317;
 /* O cartão entra com uma animação que começa em opacity 0; capturada na hora,
    ela deixava a imagem do arrasto quase invisível. */
 animation:none!important;transition:none!important}
@@ -1703,6 +1703,7 @@ function folderDownloadCard(root,vids,searching){
             ghost.classList.add('drag-ghost');ghost.classList.remove('dragging');
             ghost.style.width=div.offsetWidth+'px';
             document.body.appendChild(ghost);
+            void ghost.offsetHeight; // força o layout: o Chromium fotografa o elemento já renderizado
             e.dataTransfer.setDragImage(ghost,32,28);
             setTimeout(function(){ghost.remove()},0);
         }catch(err){}

@@ -57,13 +57,16 @@ async function smokeInterface(window,backend,setOrigin){
       if(!Array.from(document.querySelectorAll('.course-card')).some(card=>card.textContent.includes('1h 02min')))throw new Error('Duração longa não apareceu.');
       reorderLibrary('Curso de teste','Segundo curso',true);
       if((loadPrefs().libOrder||[])[0]!=='Segundo curso')throw new Error('Ordem manual não foi salva.');
-      // A imagem do arrasto tem que sair opaca (a animação de entrada começava em opacity 0).
-      const ghost=document.querySelector('.course-card').cloneNode(true);
-      ghost.classList.add('drag-ghost');ghost.classList.remove('dragging');ghost.style.width='300px';
-      document.body.appendChild(ghost);
-      const ghostStyle=getComputedStyle(ghost);
+      // O dragstart entrega ao Chromium uma cópia opaca e já renderizada do cartão.
+      const dragCard=document.querySelector('.course-card');
+      const transfer=new DataTransfer();let dragImage=null;
+      const realSetDragImage=transfer.setDragImage.bind(transfer);
+      transfer.setDragImage=(element,x,y)=>{dragImage=element;realSetDragImage(element,x,y)};
+      dragCard.dispatchEvent(new DragEvent('dragstart',{dataTransfer:transfer,bubbles:true,cancelable:true}));
+      if(!dragImage||!dragImage.classList.contains('drag-ghost'))throw new Error('setDragImage não recebeu a cópia do cartão.');
+      const ghostStyle=getComputedStyle(dragImage);
       if(ghostStyle.opacity!=='1'||ghostStyle.animationName!=='none')throw new Error('Imagem do arrasto translúcida: opacity '+ghostStyle.opacity+', animação '+ghostStyle.animationName);
-      ghost.remove();
+      dragCard.dispatchEvent(new DragEvent('dragend',{dataTransfer:transfer,bubbles:true}));
       libraryFolders={folders:[],courses:{}};activeLibraryFolder='';drawLibraryFolders();
       window.confirm=function(){throw new Error('Confirmação nativa inesperada.');};
       for(const action of [()=>removeLibraryFolder('Curso de teste'),()=>deleteDownload(allDownloads[0]),()=>cancelJobs(lastJobs,null,true)]){
