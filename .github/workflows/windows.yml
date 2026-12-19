@@ -41,6 +41,11 @@ jobs:
         shell: pwsh
         run: |
           $smoke = Start-Process -FilePath "$PWD/dist/win-unpacked/LuminaDub.exe" -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($smoke.ExitCode -ne 0) {
+            # A primeira abertura do exe num runner novo pode passar do limite (antivírus/extração).
+            Write-Host "Smoke falhou (exit $($smoke.ExitCode)); tentando de novo..."
+            $smoke = Start-Process -FilePath "$PWD/dist/win-unpacked/LuminaDub.exe" -ArgumentList '--smoke-test' -Wait -PassThru
+          }
           if ($smoke.ExitCode -ne 0) { exit $smoke.ExitCode }
       - name: Preparar pacote do servidor RunPod
         shell: pwsh

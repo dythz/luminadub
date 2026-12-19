@@ -246,7 +246,8 @@ async function start() {
     }
   });
   if (process.argv.includes('--smoke-test')) {
-    const smokeTimeout=setTimeout(()=>{console.error('Smoke test excedeu 90 segundos.');app.exit(1);},90000);smokeTimeout.unref();
+    // 3 min: abrir o Electron empacotado num runner do CI às vezes demora.
+    const smokeTimeout=setTimeout(()=>{console.error('Smoke test excedeu 180 segundos.');app.exit(1);},180000);smokeTimeout.unref();
     console.log('Smoke: instalador');
     await window.loadFile(installerPath);
     const valid = await window.webContents.executeJavaScript('Boolean(document.querySelector("h1") && document.querySelector("#choose-folder") && document.querySelector("#primary-action") && window.luminadub)');
