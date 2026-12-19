@@ -1,7 +1,9 @@
 """Limpeza de temporários e das cópias de entrada (só quando o original existe)."""
 import json
+import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -69,6 +71,27 @@ class StorageTools(unittest.TestCase):
         self.assertEqual(data["reclaimable_bytes"], 50 + 30 + 20 + 10)
         self.assertEqual(data["input_reclaimable_bytes"], 100 + 100)  # pode e ocupada
         self.assertEqual(data["input_projects"], 2)
+
+    def test_archive_only_old_abandoned_projects_without_the_only_copy(self):
+        cancelled = make_project(self.root, "antigo", completed=False, source=str(self.original))
+        (cancelled / "cancelled.json").write_text("{}", encoding="utf-8")
+        unique = make_project(self.root, "unico", completed=False, source=None)
+        (unique / "state.json").write_text(json.dumps({"error": "falhou"}), encoding="utf-8")
+        errored = make_project(self.root, "erro", completed=False, source=str(self.original))
+        (errored / "state.json").write_text(json.dumps({"error": "falhou"}), encoding="utf-8")
+        recent = make_project(self.root, "recente", completed=False, source=str(self.original))
+        (recent / "cancelled.json").write_text("{}", encoding="utf-8")
+        past = time.time() - 30 * 86400
+        for name in ("antigo", "unico", "erro"):
+            os.utime(self.root / name, (past, past))
+
+        names = {i["project"] for i in storage_tools.archive_candidates(self.root, set())}
+        self.assertEqual(names, {"antigo", "erro"})
+        result = storage_tools.archive(self.root, set())
+        self.assertEqual(result["projects"], 2)
+        self.assertFalse((self.root / "antigo").exists())
+        self.assertTrue((self.root / "unico" / "input" / "aula.mp4").exists())
+        self.assertTrue((self.root / "recente").exists())
 
     def test_auto_clean_only_when_the_disk_is_low(self):
         self.assertIsNone(storage_tools.auto_clean(self.root, set(), min_free_gb=0))

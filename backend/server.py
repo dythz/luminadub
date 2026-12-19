@@ -1402,7 +1402,7 @@ def studio_generate(pid):
 
 @app.route("/api/storage", methods=["GET", "POST"])
 def storage_status():
-    from storage_tools import clean, clean_inputs, summary
+    from storage_tools import archive, clean, clean_inputs, summary
     with job_queue._lock:
         # Include every queued project: a prefetch may already be working on it.
         busy = {j["project_id"] for j in ([job_queue._active] if job_queue._active else []) + job_queue._queue}
@@ -1410,6 +1410,9 @@ def storage_status():
             data = request.get_json(silent=True) or {}
             if data.get("confirm") is not True:
                 return jsonify({"error": "Confirme a limpeza"}), 400
+            if data.get("archive") is True:
+                # Cancelados/erros antigos, nunca com o único vídeo original.
+                return jsonify(archive(CONFIG.PROJECTS_DIR, busy))
             if data.get("inputs") is True:
                 # Só cópias cujo original ainda existe no disco (storage_tools).
                 return jsonify(clean_inputs(CONFIG.PROJECTS_DIR, busy))

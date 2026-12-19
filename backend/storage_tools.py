@@ -6,11 +6,14 @@ when the original video (meta.json "source") still exists on the PC.
 """
 import json
 import shutil
+import time
 from pathlib import Path
 from library_cleanup import contained
 
 CLEAN_FILES = ("dubbed_vocals.wav", "final_audio.wav")
 CLEAN_DIRS = ("pt_synced", "studio")
+# Projetos abandonados (cancelado/erro) só são arquivados depois disso.
+ARCHIVE_DAYS = 7
 
 
 def _completed(project: Path) -> bool:
@@ -111,15 +114,70 @@ def clean_inputs(root, busy):
     return {"removed_bytes": freed, "errors": sorted(set(errors)), "projects": len(items)}
 
 
+def archive_candidates(root, busy, days: int = ARCHIVE_DAYS):
+    """Projetos cancelados ou com erro, antigos, sem resultado e sem risco de
+    perder o único vídeo original."""
+    root = Path(root)
+    now = time.time()
+    result = []
+    for project in root.iterdir():
+        if not _idle(project, root, busy) or _completed(project):
+            continue
+        try:
+            if now - project.stat().st_mtime < days * 86400:
+                continue
+            state = json.loads((project / "state.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not (project / "cancelled.json").exists() and not state.get("error"):
+            continue
+        if (project / "output").is_dir() and any((project / "output").iterdir()):
+            continue
+        inputs = [p for p in (project / "input").rglob("*") if p.is_file()] if (project / "input").is_dir() else []
+        if inputs:
+            try:
+                meta = json.loads((project / "meta.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                meta = {}
+            source = meta.get("source")
+            if not isinstance(source, str) or not Path(source).is_file():
+                continue  # o vídeo enviado é a única cópia: fica
+        size = 0
+        for file in project.rglob("*"):
+            try:
+                if file.is_file() and file.stat().st_nlink == 1:
+                    size += file.stat().st_size
+            except OSError:
+                continue
+        result.append({"path": project, "bytes": size, "project": project.name})
+    return result
+
+
+def archive(root, busy, days: int = ARCHIVE_DAYS):
+    items = archive_candidates(root, busy, days)
+    freed, errors = 0, []
+    for item in items:
+        path = contained(Path(root), item["path"])
+        try:
+            shutil.rmtree(path)
+            freed += item["bytes"]
+        except OSError:
+            errors.append(item["project"])
+    return {"removed_bytes": freed, "errors": sorted(set(errors)), "projects": len(items)}
+
+
 def summary(root, busy):
     """Números curto para o diálogo de limpeza (varredura só de pastas de entrada)."""
     items = candidates(root, busy)
     inputs = input_candidates(root, busy)
+    abandoned = archive_candidates(root, busy)
     return {
         "reclaimable_bytes": sum(i["bytes"] for i in items),
         "projects": len({i["project"] for i in items}),
         "input_reclaimable_bytes": sum(i["bytes"] for i in inputs),
         "input_projects": len(inputs),
+        "archive_bytes": sum(i["bytes"] for i in abandoned),
+        "archive_projects": len(abandoned),
         "busy_projects": len(busy),
     }
 

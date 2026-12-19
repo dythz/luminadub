@@ -76,6 +76,11 @@ async function openStorage(){
             var free=managementButton('Liberar cópias de entrada',async function(){free.disabled=true;try{var result=await toolFetch('/api/storage',toolPost({confirm:true,inputs:true}));note.textContent=fmtSize(result.removed_bytes/1048576)+' liberados em '+result.projects+' aulas.'+(result.errors.length?' Alguns arquivos estavam em uso.':'');}catch(error){note.textContent=error.message}finally{free.disabled=false;}});
             dialog.append(note,free);
         }
+        if(data.archive_projects>0){
+            var oldNote=toolElement('p','Mais '+fmtSize(data.archive_bytes/1048576)+' em '+data.archive_projects+' projetos cancelados ou com erro, antigos e sem resultado. O vídeo original é preservado.');
+            var purge=managementButton('Arquivar projetos antigos',async function(){purge.disabled=true;try{var result=await toolFetch('/api/storage',toolPost({confirm:true,archive:true}));oldNote.textContent=fmtSize(result.removed_bytes/1048576)+' liberados de '+result.projects+' projetos.'+(result.errors.length?' Alguns estavam em uso.':'');}catch(error){oldNote.textContent=error.message}finally{purge.disabled=false;}});
+            dialog.append(oldNote,purge);
+        }
     }catch(error){text.textContent=error.message;}
 }
 var storageButton=managementButton('Limpar temporários',openStorage);storageButton.id='storageTools';document.getElementById('processingSettings').after(storageButton);
