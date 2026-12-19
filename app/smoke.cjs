@@ -57,16 +57,20 @@ async function smokeInterface(window,backend,setOrigin){
       if(!Array.from(document.querySelectorAll('.course-card')).some(card=>card.textContent.includes('1h 02min')))throw new Error('Duração longa não apareceu.');
       reorderLibrary('Curso de teste','Segundo curso',true);
       if((loadPrefs().libOrder||[])[0]!=='Segundo curso')throw new Error('Ordem manual não foi salva.');
-      // O dragstart entrega ao Chromium uma cópia opaca e já renderizada do cartão.
+      // Arrasto: a imagem nativa é escondida e um cartão opaco segue o mouse.
       const dragCard=document.querySelector('.course-card');
-      const transfer=new DataTransfer();let dragImage=null;
+      const transfer=new DataTransfer();let hiddenImage=null;
       const realSetDragImage=transfer.setDragImage.bind(transfer);
-      transfer.setDragImage=(element,x,y)=>{dragImage=element;realSetDragImage(element,x,y)};
-      dragCard.dispatchEvent(new DragEvent('dragstart',{dataTransfer:transfer,bubbles:true,cancelable:true}));
-      if(!dragImage||!dragImage.classList.contains('drag-ghost'))throw new Error('setDragImage não recebeu a cópia do cartão.');
-      const ghostStyle=getComputedStyle(dragImage);
-      if(ghostStyle.opacity!=='1'||ghostStyle.animationName!=='none')throw new Error('Imagem do arrasto translúcida: opacity '+ghostStyle.opacity+', animação '+ghostStyle.animationName);
+      transfer.setDragImage=(element,x,y)=>{hiddenImage=element;realSetDragImage(element,x,y)};
+      dragCard.dispatchEvent(new DragEvent('dragstart',{dataTransfer:transfer,bubbles:true,cancelable:true,clientX:40,clientY:60}));
+      const floating=document.querySelector('.drag-floating');
+      if(!floating)throw new Error('Cartão flutuante do arrasto não apareceu.');
+      if(getComputedStyle(floating).opacity!=='1')throw new Error('Cartão flutuante translúcido.');
+      if(!(hiddenImage instanceof HTMLCanvasElement))throw new Error('A imagem nativa do arrasto não foi escondida.');
+      document.dispatchEvent(new DragEvent('dragover',{dataTransfer:transfer,bubbles:true,cancelable:true,clientX:200,clientY:160}));
+      if(floating.style.left!=='172px')throw new Error('Cartão flutuante não seguiu o mouse: '+floating.style.left);
       dragCard.dispatchEvent(new DragEvent('dragend',{dataTransfer:transfer,bubbles:true}));
+      if(document.querySelector('.drag-floating'))throw new Error('Cartão flutuante ficou preso depois do arrasto.');
       libraryFolders={folders:[],courses:{}};activeLibraryFolder='';drawLibraryFolders();
       window.confirm=function(){throw new Error('Confirmação nativa inesperada.');};
       for(const action of [()=>removeLibraryFolder('Curso de teste'),()=>deleteDownload(allDownloads[0]),()=>cancelJobs(lastJobs,null,true)]){

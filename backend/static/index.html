@@ -63,6 +63,13 @@ input,textarea,select,[contenteditable="true"]{-webkit-user-select:text;user-sel
 .course-card.dragging{opacity:.35;transform:scale(.96)}
 .course-card.drop-before{box-shadow:-4px 0 0 0 #5FD4E8}
 .course-card.drop-after{box-shadow:4px 0 0 0 #5FD4E8}
+/* Cartão que segue o mouse: um elemento de verdade, então anima de verdade. */
+.drag-floating{position:fixed;z-index:9999;margin:0;pointer-events:none;opacity:.98;border-radius:18px;overflow:hidden;background:#111317;
+border:1px solid rgba(127,182,255,.5);box-shadow:0 24px 60px rgba(0,0,0,.6);
+transform:scale(.94) rotate(-.6deg);transition:transform .2s cubic-bezier(.34,1.56,.64,1),left .05s linear,top .05s linear;
+animation:none!important}
+.drag-floating.pulled{transform:scale(1.05) rotate(1.4deg)}
+@media (prefers-reduced-motion: reduce){.drag-floating{transition:none}}
 /* Imagem que acompanha o mouse: opaca, com sombra e inclinação (a padrão é translúcida). */
 .drag-ghost{position:fixed;top:0;left:0;z-index:-1;pointer-events:none;opacity:1!important;transform:none!important;box-shadow:0 18px 44px rgba(0,0,0,.55);border:1px solid rgba(127,182,255,.35);border-radius:18px;overflow:hidden;background:#111317;
 /* O cartão entra com uma animação que começa em opacity 0; capturada na hora,
@@ -1697,18 +1704,15 @@ function folderDownloadCard(root,vids,searching){
     div.addEventListener('dragstart',function(e){
         e.dataTransfer.setData('text/plain',root);e.dataTransfer.effectAllowed='move';
         div.classList.add('dragging');draggingRoot=root;
-        // O drag image padrão é translúcido; usa uma cópia opaca do cartão.
+        // O drag image nativo do Chromium é translúcido (e ignorava a cópia que
+        // eu mandava). Esconde ele e desenha o cartão flutuando com o mouse.
         try{
-            var ghost=div.cloneNode(true);
-            ghost.classList.add('drag-ghost');ghost.classList.remove('dragging');
-            ghost.style.width=div.offsetWidth+'px';
-            document.body.appendChild(ghost);
-            void ghost.offsetHeight; // força o layout: o Chromium fotografa o elemento já renderizado
-            e.dataTransfer.setDragImage(ghost,32,28);
-            setTimeout(function(){ghost.remove()},0);
+            var canvas=document.createElement('canvas');canvas.width=1;canvas.height=1;
+            e.dataTransfer.setDragImage(canvas,0,0);
         }catch(err){}
+        startFloatingDrag(div,e.clientX,e.clientY);
     });
-    div.addEventListener('dragend',function(){div.classList.remove('dragging');draggingRoot=''});
+    div.addEventListener('dragend',function(){div.classList.remove('dragging');draggingRoot='';stopFloatingDrag()});
     var coverPid=vids[Math.floor(vids.length/3)].project_id;
     div.innerHTML='<div class="course-cover" style="--c1:'+col.c1+';--c2:'+col.c2+';--cx:'+col.cx+'"><img class="cover-frame" alt="" loading="lazy" decoding="async" src="/api/thumb/'+encodeURIComponent(coverPid)+'" onload="this.classList.add(&quot;loaded&quot;)" onerror="this.remove()"><span class="course-initials"></span><span class="pill">'+vids.length+' aula'+(vids.length!==1?'s':'')+'</span></div>'+
         '<div class="p-4">'+
@@ -2008,6 +2012,28 @@ function editLibraryFolder(folder){
         },folder.name,folder.color);
     });
 }
+// Cartão que segue o mouse durante o arrasto (o drag image nativo é translúcido).
+var dragFloating=null;
+function startFloatingDrag(source,x,y){
+    stopFloatingDrag();
+    var ghost=source.cloneNode(true);
+    ghost.className='queue-item course-card drag-floating';
+    ghost.style.width=source.offsetWidth+'px';
+    ghost.style.left=(x-28)+'px';ghost.style.top=(y-24)+'px';
+    document.body.appendChild(ghost);
+    void ghost.offsetHeight; // aplica o layout antes de animar a "saída"
+    ghost.classList.add('pulled');
+    dragFloating=ghost;
+}
+function moveFloatingDrag(x,y){
+    if(!dragFloating)return;
+    dragFloating.style.left=(x-28)+'px';dragFloating.style.top=(y-24)+'px';
+}
+function stopFloatingDrag(){if(dragFloating){dragFloating.remove();dragFloating=null}}
+document.addEventListener('dragover',function(e){moveFloatingDrag(e.clientX,e.clientY)},true);
+document.addEventListener('dragend',stopFloatingDrag,true);
+document.addEventListener('drop',stopFloatingDrag,true);
+
 // Arrastar um curso sobre outro troca a ordem (a ordenação vira "Manual").
 var draggingRoot='';
 function libraryOrder(){
