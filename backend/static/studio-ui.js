@@ -69,8 +69,13 @@ sessionFinished=function(sid,pid,ok,error){
 async function openStorage(){
     var dialog=toolDialog('Limpeza de temporários'),text=toolElement('p','Calculando espaço recuperável…');dialog.append(text);
     try{var data=await toolFetch('/api/storage');if(!dialog.open)return;
-        text.textContent=fmtSize(data.reclaimable_bytes/1048576)+' estimados em '+data.projects+' aulas concluídas. Aulas na fila são ignoradas. Vídeos originais, resultados, modelos e materiais necessários para corrigir falas serão mantidos.';
+        text.textContent=fmtSize(data.reclaimable_bytes/1048576)+' estimados em áudios temporários de '+data.projects+' aulas concluídas. Aulas na fila são ignoradas. Resultados, modelos e materiais para corrigir falas ficam.';
         var button=managementButton('Limpar temporários',async function(){button.disabled=true;try{var result=await toolFetch('/api/storage',toolPost({confirm:true}));text.textContent=fmtSize(result.removed_bytes/1048576)+' removidos.'+(result.errors.length?' Alguns arquivos estavam em uso; tente novamente depois.':'');}catch(error){text.textContent=error.message}finally{button.disabled=false;}});button.disabled=!data.reclaimable_bytes;dialog.append(button);
+        if(data.input_reclaimable_bytes>0){
+            var note=toolElement('p','Mais '+fmtSize(data.input_reclaimable_bytes/1048576)+' em cópias dos vídeos de entrada de '+data.input_projects+' aulas cujo original ainda está no disco.');
+            var free=managementButton('Liberar cópias de entrada',async function(){free.disabled=true;try{var result=await toolFetch('/api/storage',toolPost({confirm:true,inputs:true}));note.textContent=fmtSize(result.removed_bytes/1048576)+' liberados em '+result.projects+' aulas.'+(result.errors.length?' Alguns arquivos estavam em uso.':'');}catch(error){note.textContent=error.message}finally{free.disabled=false;}});
+            dialog.append(note,free);
+        }
     }catch(error){text.textContent=error.message;}
 }
 var storageButton=managementButton('Limpar temporários',openStorage);storageButton.id='storageTools';document.getElementById('processingSettings').after(storageButton);

@@ -219,6 +219,21 @@ def _publish_to_library(project_id: str) -> None:
         logger.warning(f"[LIBRARY] Couldn't organize {project_id}: {e}")
     if CONFIG.CLEAN_WORK_AFTER_DONE:
         _clean_work(project_id)
+    # Disco quase cheio: libera temporários regeneráveis sem ninguém pedir.
+    Thread(target=_auto_clean_storage, daemon=True).start()
+
+
+def _auto_clean_storage():
+    try:
+        from storage_tools import auto_clean
+        with job_queue._lock:
+            busy = {j["project_id"] for j in ([job_queue._active] if job_queue._active else []) + job_queue._queue}
+        result = auto_clean(CONFIG.PROJECTS_DIR, busy)
+        if result and result.get("removed_bytes"):
+            logger.info(f"[CLEAN] Disco com {result['free_gb']} GB livres: "
+                        f"{result['removed_bytes'] / 1024 ** 2:.0f} MB liberados automaticamente")
+    except Exception:
+        logger.exception("[CLEAN] Limpeza automática falhou")
 
 
 def _library_files(project_id: str) -> list[Path]:
@@ -1387,16 +1402,19 @@ def studio_generate(pid):
 
 @app.route("/api/storage", methods=["GET", "POST"])
 def storage_status():
-    from storage_tools import candidates, clean
+    from storage_tools import clean, clean_inputs, summary
     with job_queue._lock:
         # Include every queued project: a prefetch may already be working on it.
         busy = {j["project_id"] for j in ([job_queue._active] if job_queue._active else []) + job_queue._queue}
         if request.method == "POST":
-            if (request.get_json(silent=True) or {}).get("confirm") is not True:
+            data = request.get_json(silent=True) or {}
+            if data.get("confirm") is not True:
                 return jsonify({"error": "Confirme a limpeza"}), 400
+            if data.get("inputs") is True:
+                # Só cópias cujo original ainda existe no disco (storage_tools).
+                return jsonify(clean_inputs(CONFIG.PROJECTS_DIR, busy))
             return jsonify(clean(CONFIG.PROJECTS_DIR, busy))
-        items = candidates(CONFIG.PROJECTS_DIR, busy)
-        return jsonify({"reclaimable_bytes": sum(i["bytes"] for i in items), "projects": len({i["project"] for i in items}), "busy_projects": len(busy)})
+        return jsonify(summary(CONFIG.PROJECTS_DIR, busy))
 
 
 @app.route("/api/queue/pause", methods=["POST"])
@@ -1819,6 +1837,8 @@ if _IS_MAIN_PROCESS:
         job_queue.set_paused(True)
         logger.exception("Fila salva inválida; cópia preservada e recuperação pausada")
     _resume_unfinished_projects()
+    # Em segundo plano: se o disco estiver quase cheio, libera temporários.
+    Thread(target=_auto_clean_storage, daemon=True).start()
 
 
 if __name__ == "__main__":
