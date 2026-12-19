@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 import remote_gpu  # noqa: E402
@@ -186,8 +187,27 @@ class RemoteGpuTests(unittest.TestCase):
 
     def test_invalid_settings_fall_back_to_local(self):
         self.assertIsNone(remote_gpu.from_env({}))
-        self.assertIsNone(remote_gpu.from_env({"DUB_REMOTE_GPU_URL": "https://evil.example", "DUB_REMOTE_GPU_TOKEN": TOKEN}))
+        self.assertIsNone(remote_gpu.from_env({"DUB_REMOTE_GPU_URL": "http://evil.example", "DUB_REMOTE_GPU_TOKEN": TOKEN}))
+        self.assertIsNone(remote_gpu.from_env({"DUB_REMOTE_GPU_URL": "https://127.0.0.1", "DUB_REMOTE_GPU_TOKEN": TOKEN}))
+        self.assertIsNone(remote_gpu.from_env({"DUB_REMOTE_GPU_URL": "https://abc-5000.proxy.runpod.net.evil.test", "DUB_REMOTE_GPU_TOKEN": TOKEN}))
         self.assertIsNone(remote_gpu.from_env({"DUB_REMOTE_GPU_URL": ORIGIN, "DUB_REMOTE_GPU_TOKEN": "curto"}))
+
+    def test_other_providers_are_accepted(self):
+        remote = remote_gpu.from_env({"DUB_REMOTE_GPU_URL": "https://gpu.example.com", "DUB_REMOTE_GPU_TOKEN": TOKEN})
+        self.assertIsNotNone(remote)
+        self.assertEqual(remote.origin, "https://gpu.example.com")
+
+    def test_chunk_upload_goes_in_parallel_and_resumes(self):
+        pod = FakePod()
+        with tempfile.TemporaryDirectory() as folder:
+            project = make_project(Path(folder), size=10)
+            (project / "remote.json").write_text(json.dumps({
+                "origin": ORIGIN, "remote_pid": "abc123", "session": "pc-abc123", "chunks": [0],
+            }), encoding="utf-8")
+            with mock.patch.object(remote_gpu, "CHUNK_BYTES", 4):
+                self.remote(pod).submit(project, "s", "Aula 1.mp4", "", {}, lambda *a: None, lambda: False)
+            sent = {index for (pid, index) in pod.chunks if pid == "abc123"}
+            self.assertEqual(sent, {1, 2})  # a parte 0 já estava enviada
 
 
 if __name__ == "__main__":

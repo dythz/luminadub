@@ -9,11 +9,13 @@ from pathlib import Path
 # até o app conectar pela primeira vez. Depois disso, ele só aparece nos Logs.
 REVEAL_SECONDS = 3600
 PAGE = Path(__file__).parent / "static" / "pod-connect.html"
-PROXY_HOST = re.compile(r"^[a-z0-9]+-[1-9][0-9]{0,4}\.proxy\.runpod\.net$")
+# Qualquer nome público serve: RunPod, túnel do Cloudflare, ngrok...
+HOSTNAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$")
 
 
 def connect_page(host: str, token: str, reveal: bool) -> str:
-    url = "https://" + host if PROXY_HOST.match(host) else "https://SEU-POD-5000.proxy.runpod.net"
+    host = (host or "").split(":")[0].strip().lower()
+    url = "https://" + host if len(host) <= 253 and HOSTNAME.fullmatch(host) else "https://SEU-SERVIDOR-HTTPS"
     if reveal:
         block = ('<div class="field"><span>TOKEN DE CONEXÃO DO LUMINADUB</span>'
                  '<div class="value"><code id="token" class="secret" tabindex="0" title="Clique para mostrar">'

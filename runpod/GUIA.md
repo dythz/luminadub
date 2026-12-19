@@ -90,6 +90,62 @@ O atualizador do app não muda o Pod. Para pegar uma versão nova do servidor, r
 
 Referências oficiais: [portas HTTP](https://docs.runpod.io/pods/configuration/expose-ports), [templates](https://docs.runpod.io/pods/templates/overview).
 
+## Outros provedores de GPU
+
+A conexão do LuminaDub não é exclusiva do RunPod: o app aceita qualquer endereço **HTTPS público** que aponte para o servidor do LuminaDub. O RunPod é o mais simples porque já entrega uma URL HTTPS pronta. Nos outros provedores a receita é a mesma:
+
+1. Alugue uma máquina com GPU NVIDIA (24 GB de VRAM ou mais; 48 GB dubla mais rápido).
+2. Rode a imagem `ghcr.io/dythz/luminadub-runpod:latest` em Docker, na porta 5000.
+3. Exponha a porta 5000 por um **túnel HTTPS**.
+4. No app, cole a URL do túnel e o token.
+
+### Onde alugar
+
+| Provedor | Exemplos de placa e preço/hora* | Como roda a imagem | HTTPS |
+|---|---|---|---|
+| **RunPod** | RTX 4090 ~US$0,34–0,89 · A40 48 GB ~US$0,35–0,59 | Template com a imagem, porta 5000 | Já vem (proxy do Pod) |
+| **Vast.ai** | RTX 4090 desde ~US$0,38 · A6000 48 GB | Imagem Docker própria + `-p 5000:5000` | Não: use túnel |
+| **Lambda** | A10 24 GB ~US$1,29 · A100 40 GB ~US$1,99 | VM com Docker | Não: use túnel |
+| **Paperspace (DigitalOcean)** | A4000 ~US$0,76 · A6000 ~US$1,89 | Máquina com Docker | Não: use túnel |
+| **OVHcloud / DigitalOcean GPU** | L4/A10 24 GB ~US$1,00 | Instância com Docker | Não: use túnel |
+
+\* Preços conferidos em dezembro de 2026, por GPU/hora e sem impostos; mudam sempre, confira no site do provedor. Placas de 24 GB usam o perfil `gpu24`; 48 GB ou mais usam `gpu48`.
+
+### Rodar a imagem em Docker
+
+No terminal da máquina alugada (com driver NVIDIA recente e Docker):
+
+```bash
+docker run -d --gpus all -p 5000:5000 \
+  -e LUMINADUB_TOKEN=UM_TOKEN_LONGO_SEU \
+  -v /workspace/luminadub:/workspace/luminadub \
+  ghcr.io/dythz/luminadub-runpod:latest
+```
+
+Sem `LUMINADUB_TOKEN`, o token é gerado sozinho e aparece em `docker logs <container>`, na linha **CHAVE DO LUMINADUB**. Ele precisa ter de 32 a 256 caracteres, só letras, números, `-` e `_`.
+
+### Túnel HTTPS (quando o provedor só dá IP:porta)
+
+O app recusa `http://` porque o token viaja no cabeçalho. O túnel resolve isso e não precisa abrir porta no roteador da máquina alugada.
+
+**Cloudflare Tunnel** (grátis, sem conta no modo rápido):
+
+```bash
+curl -L -o cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+chmod +x cloudflared
+./cloudflared tunnel --url http://localhost:5000
+```
+
+Ele mostra uma URL tipo `https://algo-aleatorio.trycloudflare.com` - é essa que vai no app. A URL muda cada vez que o túnel abre.
+
+Alternativas: `ngrok http 5000` (conta gratuita) ou **Tailscale Funnel** (`tailscale funnel 5000`, URL fixa).
+
+### Conectar no app
+
+Em **Este PC ▾**, cole a URL HTTPS do túnel e o token. O app testa o endereço e só conecta se for mesmo um servidor LuminaDub. O monitor de GPU/custo é específico do RunPod; nos outros provedores acompanhe pelo painel deles.
+
+> O túnel expõe o servidor à internet. A proteção é o token: não compartilhe a URL junto com ele.
+
 ## Instalação sem a imagem pronta (avançado)
 
 Só é útil se você precisar de Jupyter ou SSH no mesmo Pod. É mais lenta: instala as bibliotecas e baixa cerca de 6 GB de modelos na primeira vez.

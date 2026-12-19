@@ -1,12 +1,31 @@
 'use strict';
 const https = require('node:https');
+const net = require('node:net');
+
+// Endereços que nunca podem ser o servidor da GPU: locais ou de rede interna.
+const PRIVATE_SUFFIXES = ['.local', '.internal', '.lan', '.localhost', '.home.arpa'];
+const DNS_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+
+function isPublicHostname(host) {
+  const bare = String(host || '').replace(/^\[|\]$/g, '').toLowerCase();
+  if (!bare || bare.length > 253 || bare === 'localhost' || net.isIP(bare)) return false;
+  if (PRIVATE_SUFFIXES.some(suffix => bare.endsWith(suffix))) return false;
+  return DNS_NAME.test(bare);
+}
 
 function validateRemote(input) {
   let url;
-  try { url = new URL(input?.url); } catch { throw new Error('Informe a URL HTTPS do seu Pod.'); }
-  const match = url.hostname.match(/^[a-z0-9]+-([1-9][0-9]{0,4})\.proxy\.runpod\.net$/);
-  if (url.protocol !== 'https:' || !match || Number(match[1]) > 65535 || url.port || url.username || url.password || url.search || url.hash || !['','/'].includes(url.pathname)) {
-    throw new Error('Use a URL HTTPS do serviço no RunPod, no formato https://ID-5000.proxy.runpod.net.');
+  try { url = new URL(input?.url); } catch { throw new Error('Informe a URL HTTPS do servidor de GPU.'); }
+  if (url.protocol !== 'https:' || url.port || url.username || url.password || url.search || url.hash || !['','/'].includes(url.pathname)) {
+    throw new Error('Use só a URL HTTPS do servidor, sem caminho, porta ou parâmetros.');
+  }
+  const host = url.hostname.toLowerCase();
+  if (host.includes('proxy.runpod.net')) {
+    // Parece RunPod: exige o formato exato (impede abc-5000.proxy.runpod.net.outro-site).
+    const match = host.match(/^[a-z0-9]+-([1-9][0-9]{0,4})\.proxy\.runpod\.net$/);
+    if (!match || Number(match[1]) > 65535) throw new Error('Use a URL HTTPS do serviço no RunPod, no formato https://ID-5000.proxy.runpod.net.');
+  } else if (!isPublicHostname(host)) {
+    throw new Error('Informe um endereço público HTTPS (a URL do túnel do seu servidor de GPU).');
   }
   if (typeof input.token !== 'string' || !/^[A-Za-z0-9_-]{32,256}$/.test(input.token)) throw new Error('Informe o token de conexão do LuminaDub com pelo menos 32 caracteres.');
   return {origin:url.origin, token:input.token};
@@ -19,11 +38,11 @@ function probeRemote(connection, transport = https) {
     }, response => {
       if (response.statusCode !== 200) {
         response.resume();
-        reject(new Error(response.statusCode === 401 ? 'Token inválido. Confira o token configurado no Pod.' : 'O serviço do Pod ainda não está disponível. Confira a porta e o terminal do Pod.'));
+        reject(new Error(response.statusCode === 401 ? 'Token inválido. Confira o token configurado no servidor.' : 'O serviço da GPU ainda não está disponível. Confira o endereço e o terminal do servidor.'));
         return;
       }
       let body='';
-      response.on('data', chunk => {body+=chunk;if(body.length>16384)req.destroy(new Error('Resposta inválida do Pod.'));});
+      response.on('data', chunk => {body+=chunk;if(body.length>16384)req.destroy(new Error('Resposta inválida do servidor.'));});
       response.on('end', () => {
         try {
           const value=JSON.parse(body);
@@ -31,10 +50,10 @@ function probeRemote(connection, transport = https) {
           resolve(value);
         } catch {reject(new Error('Esta URL não aponta para um servidor LuminaDub compatível.'));}
       });
-      response.on('error',()=>reject(new Error('A conexão com o Pod foi interrompida.')));
+      response.on('error',()=>reject(new Error('A conexão com a GPU foi interrompida.')));
     });
-    req.on('timeout',()=>req.destroy(new Error('O Pod demorou para responder. Confira se está ligado.')));
-    req.on('error',()=>reject(new Error('Não foi possível conectar ao Pod. Confira a URL, a conexão e se ele está ligado.')));
+    req.on('timeout',()=>req.destroy(new Error('O servidor demorou para responder. Confira se a GPU está ligada.')));
+    req.on('error',()=>reject(new Error('Não foi possível conectar. Confira a URL, a conexão e se a GPU está ligada.')));
   });
 }
 function remoteHeaders(url, original, connection) {
@@ -45,4 +64,4 @@ function remoteHeaders(url, original, connection) {
   if (new URL(url).origin===connection.origin) headers.Authorization=value;
   return headers;
 }
-module.exports={validateRemote,probeRemote,remoteHeaders};
+module.exports={validateRemote,probeRemote,remoteHeaders,isPublicHostname};

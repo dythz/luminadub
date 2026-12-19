@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('luminadub', Object.freeze({
   getPodMonitor:() => ipcRenderer.invoke('runpod:monitor'),
   savePodMonitor:value => ipcRenderer.invoke('runpod:monitor-save',value),
   removePodMonitor:() => ipcRenderer.invoke('runpod:monitor-remove'),
+  saveMonitorLimit:value => ipcRenderer.invoke('runpod:monitor-limit',value),
   getConnection:() => ipcRenderer.invoke('connection:get'),
   connectRemote:value => ipcRenderer.invoke('connection:connect', value),
   reconnectRemote:() => ipcRenderer.invoke('connection:reconnect'),

@@ -1,5 +1,5 @@
 'use strict';
-const {app, BrowserWindow, ipcMain, dialog, shell, safeStorage} = require('electron');
+const {app, BrowserWindow, ipcMain, dialog, shell, safeStorage, Notification} = require('electron');
 const {validateRemote, probeRemote, remoteHeaders} = require('./remote.cjs');
 const {UpdateService} = require('./updates.cjs');
 const {showUpdateDialog} = require('./update-dialog.cjs');
@@ -64,11 +64,48 @@ function savedRemote() {
   try {return validateRemote({url:saved.url,token:safeStorage.decryptString(Buffer.from(saved.encryptedToken,'base64'))});} catch {return null;}
 }
 const accountPath=path.join(app.getPath('userData'),'runpod-monitor.json');
+const monitorHistoryPath=path.join(app.getPath('userData'),'runpod-monitor-history.json');
 let podCache=null;
 function readPodAccount(){
   const saved=readJson(accountPath);
   if(!saved||!safeStorage.isEncryptionAvailable())return null;
   try{return validateAccount({podId:saved.podId,apiKey:safeStorage.decryptString(Buffer.from(saved.key,'base64'))});}catch{return null;}
+}
+// Histórico do monitor: guarda amostras de gasto e o limite de aviso.
+function readMonitorHistory(){
+  const data=readJson(monitorHistoryPath);
+  return {limit:Number.isFinite(data?.limit)?data.limit:null,alerted:data?.alerted||null,samples:Array.isArray(data?.samples)?data.samples:[]};
+}
+function monitorSummary(){
+  const data=readMonitorHistory(),cut=Date.now()-24*3600*1000;
+  const recent=data.samples.filter(s=>Number(s.t)>=cut);
+  const estimates=recent.map(s=>s.estimate).filter(Number.isFinite);
+  return {limit:data.limit,samples:data.samples.length,peak_24h:estimates.length?Math.max(...estimates):null,last_24h:estimates.length?estimates[estimates.length-1]:null};
+}
+function recordPodSample(status){
+  try{
+    const data=readMonitorHistory(),last=data.samples[data.samples.length-1];
+    const sample={t:status.checked_at,podId:status.podId,status:status.status,rate:status.rate_usd_hour,estimate:status.estimate_usd};
+    if(!last||sample.t-last.t>=60000||last.status!==sample.status)data.samples.push(sample);
+    data.samples=data.samples.filter(s=>sample.t-Number(s.t)<7*24*3600*1000).slice(-500);
+    writeJsonAtomic(monitorHistoryPath,data);
+    if(Number.isFinite(data.limit)&&Number.isFinite(status.estimate_usd)&&status.status==='RUNNING'&&status.estimate_usd>=data.limit){
+      // Um aviso por faixa de gasto: não fica apitando a cada amostra.
+      const key=status.podId+':'+Math.floor(status.estimate_usd/data.limit);
+      if(data.alerted!==key){
+        data.alerted=key;writeJsonAtomic(monitorHistoryPath,data);
+        if(Notification.isSupported())new Notification({title:'Gasto do RunPod',body:'O Pod '+status.podId+' passou de US$ '+data.limit.toFixed(2)+' (estimado US$ '+status.estimate_usd.toFixed(2)+').'}).show();
+      }
+    }
+  }catch{/* o monitor nunca pode derrubar o app */}
+}
+function startMonitorWatch(){
+  const tick=async()=>{
+    const account=readPodAccount();if(!account)return;
+    try{const status=await fetchPod(account);podCache=status;recordPodSample(status);}catch{/* Pod desligado ou sem rede */}
+  };
+  const first=setTimeout(tick,30000),recurring=setInterval(tick,5*60*1000);
+  first.unref?.();recurring.unref?.();
 }
 async function showConnections() {
   window.setResizable(true); window.setSize(1060,780);
@@ -245,16 +282,26 @@ function registerIpc() {
     trustedConnection(event);
     if(!safeStorage.isEncryptionAvailable())throw new Error('A proteção de credenciais do Windows está indisponível.');
     const account=validateAccount(input);const status=await fetchPod(account);
-    writeJsonAtomic(accountPath,{podId:account.podId,key:safeStorage.encryptString(account.apiKey).toString('base64')});podCache=status;return status;
+    writeJsonAtomic(accountPath,{podId:account.podId,key:safeStorage.encryptString(account.apiKey).toString('base64')});podCache=status;recordPodSample(status);
+    return {...status,monitor:monitorSummary()};
   });
   ipcMain.handle('runpod:monitor-remove',event=>{trustedConnection(event);fs.unlinkSync(accountPath);podCache=null;return {ok:true};});
+  ipcMain.handle('runpod:monitor-limit',(event,limit)=>{
+    trustedConnection(event);
+    const value=limit===''||limit===null?null:Number(limit);
+    if(value!==null&&(!Number.isFinite(value)||value<0||value>10000))throw new Error('Informe um limite em dólares válido.');
+    const data=readMonitorHistory();data.limit=value;data.alerted=null;writeJsonAtomic(monitorHistoryPath,data);
+    return {limit:value};
+  });
   ipcMain.handle('runpod:monitor',async event=>{
     trustedSettings(event);const account=readPodAccount();
     if(!account)return {configured:false};
     if(remoteConnection&&!new URL(remoteConnection.origin).hostname.startsWith(account.podId+'-'))return {configured:false,mismatch:true};
-    if(podCache&&Date.now()-podCache.checked_at<30000)return podCache;
-    podCache=await fetchPod(account);return podCache;
+    if(podCache&&Date.now()-podCache.checked_at<30000)return {...podCache,monitor:monitorSummary()};
+    podCache=await fetchPod(account);recordPodSample(podCache);
+    return {...podCache,monitor:monitorSummary()};
   });
+  startMonitorWatch();
   ipcMain.on('uploads:state',(event,busy)=>{try{trustedSettings(event);uploadsInFlight=busy===true;}catch{}});
   ipcMain.handle('updates:check',event=>{trustedSettings(event);return checkForUpdates(true);});
   ipcMain.handle('updates:state',event=>{trustedSettings(event);return updateService.state;});

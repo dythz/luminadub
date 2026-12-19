@@ -29,10 +29,24 @@ if(connectionBridge)connectionBridge.getConnection().then(value=>{
   }
 }).catch(()=>status('Não foi possível ler a conexão salva.',true));
 
+function showMonitorHistory(monitor){
+  if(!monitor)return;
+  if(monitor.limit!==null&&monitor.limit!==undefined)byId('monitor-limit').value=monitor.limit;
+  const parts=[];
+  if(Number.isFinite(monitor.last_24h))parts.push('estimativa agora US$ '+monitor.last_24h.toFixed(2));
+  if(Number.isFinite(monitor.peak_24h))parts.push('pico em 24h US$ '+monitor.peak_24h.toFixed(2));
+  if(monitor.limit!==null&&monitor.limit!==undefined)parts.push('aviso em US$ '+Number(monitor.limit).toFixed(2));
+  byId('monitor-history').textContent=parts.join(' · ');
+}
 byId('monitor-save').onclick=async()=>{
   byId('monitor-save').disabled=true;
-  try{const data=await connectionBridge.savePodMonitor({podId:byId('monitor-pod').value.trim(),apiKey:byId('monitor-key').value.trim()});byId('monitor-key').value='';byId('monitor-status').textContent=data.name+' · '+data.status+' · US$ '+data.rate_usd_hour+'/h';}
+  try{const data=await connectionBridge.savePodMonitor({podId:byId('monitor-pod').value.trim(),apiKey:byId('monitor-key').value.trim()});byId('monitor-key').value='';byId('monitor-status').textContent=data.name+' · '+data.status+' · US$ '+data.rate_usd_hour+'/h';showMonitorHistory(data.monitor);}
   catch(error){byId('monitor-status').textContent=error.message;}finally{byId('monitor-save').disabled=false;}
 };
+byId('monitor-limit-save').onclick=async()=>{
+  byId('monitor-limit-save').disabled=true;
+  try{const data=await connectionBridge.saveMonitorLimit(byId('monitor-limit').value);byId('monitor-status').textContent=data.limit===null?'Aviso de gasto removido.':'Aviso configurado em US$ '+Number(data.limit).toFixed(2)+'.';}
+  catch(error){byId('monitor-status').textContent=error.message;}finally{byId('monitor-limit-save').disabled=false;}
+};
 byId('monitor-remove').onclick=async()=>{try{await connectionBridge.removePodMonitor();byId('monitor-status').textContent='Chave removida.';}catch{byId('monitor-status').textContent='Nenhuma chave foi removida.';}};
-connectionBridge.getPodMonitor().then(data=>{if(data.configured){byId('monitor-pod').value=data.podId;byId('monitor-status').textContent=data.name+' · '+data.status;}}).catch(()=>{});
+connectionBridge.getPodMonitor().then(data=>{if(data.configured){byId('monitor-pod').value=data.podId;byId('monitor-status').textContent=data.name+' · '+data.status;showMonitorHistory(data.monitor);}}).catch(()=>{});

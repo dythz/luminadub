@@ -16,6 +16,12 @@ test('RunPod connections require an exact HTTPS proxy origin and a strong app to
   for(const url of ['http://abc-5000.proxy.runpod.net','https://abc-5000.proxy.runpod.net.evil.test','https://127.0.0.1','https://abc-99999.proxy.runpod.net','https://user:pass@abc-5000.proxy.runpod.net','https://abc-5000.proxy.runpod.net/?token=abc']) assert.throws(()=>validateRemote({url,token}));
   assert.throws(()=>validateRemote({url:'https://abc-5000.proxy.runpod.net',token:'short'}));
 });
+test('other GPU providers connect through any public HTTPS origin',()=>{
+  for(const url of ['https://gpu.example.com','https://algo-1234.trycloudflare.com','https://instancia.proxy.vast.ai']){
+    assert.equal(validateRemote({url,token}).origin,new URL(url).origin);
+  }
+  for(const url of ['http://gpu.example.com','https://127.0.0.1','https://localhost','https://192.168.0.10','https://gpu.local','https://user:pass@gpu.example.com','https://gpu.example.com:8443','https://gpu.example.com/path','https://[::1]']) assert.throws(()=>validateRemote({url,token}),undefined,url);
+});
 test('connection probe sends the token only in a header and rejects redirects',async()=>{
   const connection=validateRemote({url:'https://abc-5000.proxy.runpod.net',token});
   let seen;

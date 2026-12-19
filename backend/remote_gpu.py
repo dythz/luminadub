@@ -7,6 +7,7 @@ O progresso do envio para o Pod fica em <projeto>/remote.json, então uma aula
 interrompida (app fechado, internet caiu) continua de onde parou."""
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import re
@@ -14,13 +15,49 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import urlsplit
 
 log = logging.getLogger("remote_gpu")
 
 CHUNK_BYTES = 48 * 1024 * 1024
+# Quantas partes do vídeo sobem ao Pod ao mesmo tempo (uma conexão só enche
+# menos a internet do que várias).
+UPLOAD_THREADS = 4
 VIDEO_EXTS = (".mp4", ".mov", ".avi", ".mkv", ".webm")
-ORIGIN_RE = re.compile(r"^https://[a-z0-9]+-[1-9][0-9]{0,4}\.proxy\.runpod\.net$")
+RUNPOD_HOST = re.compile(r"^[a-z0-9]+-([1-9][0-9]{0,4})\.proxy\.runpod\.net$")
+PRIVATE_SUFFIXES = (".local", ".internal", ".lan", ".localhost", ".home.arpa")
+DNS_NAME = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$")
 TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{32,256}$")
+
+
+def valid_origin(origin: str) -> bool:
+    """HTTPS público, sem caminho/porta/parâmetros. Aceita RunPod e qualquer
+    provedor de GPU que exponha o servidor por um túnel HTTPS."""
+    try:
+        parts = urlsplit(origin)
+        port = parts.port
+    except ValueError:
+        return False
+    if parts.scheme != "https" or not parts.hostname:
+        return False
+    if parts.username or parts.password or parts.path not in ("", "/") or parts.query or parts.fragment:
+        return False
+    if port not in (None, 443):
+        return False
+    host = parts.hostname.lower()
+    if len(host) > 253:
+        return False
+    if "proxy.runpod.net" in host:
+        match = RUNPOD_HOST.fullmatch(host)
+        return bool(match) and int(match.group(1)) <= 65535
+    try:
+        ipaddress.ip_address(host)
+        return False
+    except ValueError:
+        pass
+    if host == "localhost" or host.endswith(PRIVATE_SUFFIXES):
+        return False
+    return bool(DNS_NAME.fullmatch(host))
 STAGES = ["extract", "separate", "transcribe", "translate", "synthesize", "sync", "merge"]
 # config_overrides do job local -> campos de /api/start do servidor do Pod.
 START_FIELDS = {
@@ -60,8 +97,8 @@ def from_env(environ) -> "RemoteGPU | None":
     token = environ.get("DUB_REMOTE_GPU_TOKEN") or ""
     if not origin:
         return None
-    if not ORIGIN_RE.match(origin) or not TOKEN_RE.match(token):
-        log.error("[RUNPOD] URL ou token do Pod inválidos; dublando neste PC")
+    if not valid_origin(origin) or not TOKEN_RE.match(token):
+        log.error("[GPU] URL ou token do servidor remoto inválidos; dublando neste PC")
         return None
     return RemoteGPU(origin, token)
 
@@ -156,25 +193,36 @@ class RemoteGPU:
         size = video.stat().st_size
         total = max(1, -(-size // CHUNK_BYTES))
         done_chunks = set(info.get("chunks", []))
-        with open(video, "rb") as source:
-            for index in range(total):
+        pending = [index for index in range(total) if index not in done_chunks]
+        if pending:
+            from concurrent.futures import ThreadPoolExecutor
+            upload_lock = threading.Lock()
+
+            def send_chunk(index):
                 if should_stop():
                     raise Cancelled()
-                if index in done_chunks:
-                    continue
-                source.seek(index * CHUNK_BYTES)
-                data = source.read(CHUNK_BYTES)
+                with open(video, "rb") as source:
+                    source.seek(index * CHUNK_BYTES)
+                    data = source.read(CHUNK_BYTES)
 
-                def send(data=data, index=index):
+                def send():
                     return self._json("POST", "/api/upload/chunk", timeout=600, data={
                         "project_id": info["remote_pid"], "chunk_index": index,
                         "total_chunks": total, "filename": video.name, "rel_path": rel_path,
                     }, files={"chunk": ("chunk", data, "application/octet-stream")})
                 self._retrying("envio do vídeo", send, should_stop)
-                done_chunks.add(index)
-                info["chunks"] = sorted(done_chunks)
-                _write_json(state_path, info)
-                on_progress(0.02 * (index + 1) / total, f"Enviando para o RunPod ({index + 1}/{total})")
+                with upload_lock:
+                    done_chunks.add(index)
+                    info["chunks"] = sorted(done_chunks)
+                    _write_json(state_path, info)
+                    sent = len(done_chunks)
+                    on_progress(0.02 * sent / total, f"Enviando para o RunPod ({sent}/{total})")
+
+            # Várias partes ao mesmo tempo: uma conexão só não enche a internet.
+            with ThreadPoolExecutor(max_workers=min(UPLOAD_THREADS, len(pending)),
+                                    thread_name_prefix="pod-upload") as pool:
+                for future in [pool.submit(send_chunk, index) for index in pending]:
+                    future.result()
 
         body = {"project_id": info["remote_pid"], "session_id": info["session"],
                 "filename": filename, "rel_path": rel_path}

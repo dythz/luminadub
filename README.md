@@ -45,7 +45,7 @@ Use a placa de vídeo de um Pod do RunPod como se ela estivesse no seu PC. A fil
 
 A imagem pronta `ghcr.io/dythz/luminadub-runpod:latest` já traz o servidor e todos os modelos, então o Pod fica pronto em poucos minutos sem instalar nada. A porta 5000 do Pod mostra uma página com a URL HTTPS e o token de conexão para copiar. Em **Este PC ▾**, cole os dois e conecte.
 
-O passo a passo completo está no [guia do RunPod](runpod/GUIA.md). A conexão lembrada usa o armazenamento protegido do Windows. O aplicativo não cria, aluga nem desliga Pods: **fechar o app não encerra a cobrança.**
+O passo a passo completo está no [guia do RunPod](runpod/GUIA.md). A mesma conexão funciona em outros provedores de GPU alugada (Vast.ai, Lambda, Paperspace...): basta rodar a imagem em Docker e expor a porta 5000 por um túnel HTTPS - o guia tem a comparação e o passo a passo. A conexão lembrada usa o armazenamento protegido do Windows. O aplicativo não cria, aluga nem desliga máquinas: **fechar o app não encerra a cobrança.**
 
 ## Cursos e biblioteca
 
