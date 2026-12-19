@@ -12,20 +12,8 @@ var WATCH_MODES={
 var watchMode=WATCH_MODES[loadPrefs().mode]?loadPrefs().mode:'dub';
 var watchBusy=false;
 
-(function buildModePicker(){
-    var anchor=document.querySelector('#view-dub details.adv');
-    if(!anchor)return;
-    var box=document.createElement('div');box.className='mode-pick mx-5 sm:mx-6 mb-4';
-    box.innerHTML='<label class="field-label">O que fazer com as aulas</label>'+
-        '<div class="seg-ctl" role="radiogroup" aria-label="O que fazer com as aulas">'+
-        '<button type="button" data-mode="dub" role="radio"><span class="material-symbols-outlined">record_voice_over</span>Dublar</button>'+
-        '<button type="button" data-mode="both" role="radio"><span class="material-symbols-outlined">queue_play_next</span>Dublar e assistir</button>'+
-        '<button type="button" data-mode="watch" role="radio"><span class="material-symbols-outlined">play_circle</span>Só assistir</button>'+
-        '</div>';
-    anchor.before(box);
-    box.querySelectorAll('[data-mode]').forEach(function(b){b.onclick=function(){setWatchMode(b.getAttribute('data-mode'))}});
-})();
-
+// A escolha do modo (Dublar / Assistir / Os dois) acontece na tela inicial;
+// a aba Dublar não repete os botões.
 function startLabelHtml(){
     var m=WATCH_MODES[watchMode];
     return '<span class="btn-tile"><span class="material-symbols-outlined">'+m.icon+'</span></span>'+m.label;
@@ -33,10 +21,6 @@ function startLabelHtml(){
 function setWatchMode(mode){
     if(!WATCH_MODES[mode])return;
     watchMode=mode;savePref('mode',mode);
-    document.querySelectorAll('.mode-pick [data-mode]').forEach(function(b){
-        var on=b.getAttribute('data-mode')===mode;
-        b.className=on?OPT_ON:OPT_OFF;b.setAttribute('aria-checked',String(on));
-    });
     // Só assistir não usa tradutor nem voz.
     var adv=document.querySelector('#view-dub details.adv');if(adv)adv.hidden=mode==='watch';
     var btn=document.getElementById('startBtn');
