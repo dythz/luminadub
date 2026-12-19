@@ -168,6 +168,9 @@ def cut_reference_clip(vocals_path: Path, start: float, end: float, out_path: Pa
 _load_lock = threading.Lock()
 _preload_thread: threading.Thread | None = None
 _slot_limit = 99  # lowered if a parallel copy ever fails to fit in VRAM
+# Prompts de voz já prontos (o mesmo narrador se repete em todas as aulas do
+# curso): evita reextrair embedding e tokens do clipe a cada vídeo.
+_prompt_cache: dict = {}
 
 
 def _fast_available(config: Config) -> bool:
@@ -319,24 +322,38 @@ class QwenTTSWrapper:
                 return
         # Without a transcript only the speaker embedding is used (x-vector mode):
         # same timbre, a bit less of the original speaking style.
-        self.prompt = self.model.create_voice_clone_prompt(
-            ref_audio=reference_audio,
-            ref_text=ref_text,
-            x_vector_only_mode=not ref_text,
-        )
+        self.prompt = self._voice_prompt(reference_audio, ref_text, x_vector_only=not ref_text)
         logger.info(f"[QWEN] Voice prompt ready ({'ICL' if ref_text else 'x-vector only'})")
         # Mais de uma pessoa no vídeo: cada uma clona a própria voz.
         for speaker, ref in (voices or {}).items():
             if not ref or ref == reference_audio:
                 continue
             try:
-                self.prompts[speaker] = self.model.create_voice_clone_prompt(
-                    ref_audio=ref, x_vector_only_mode=True,
-                )
+                self.prompts[speaker] = self._voice_prompt(ref, x_vector_only=True)
             except Exception as e:
                 logger.warning(f"[QWEN] Voz de {speaker} falhou ({e}); usando a do narrador")
         if self.prompts:
             logger.info(f"[QWEN] {len(self.prompts) + 1} vozes prontas: narrador + {', '.join(self.prompts)}")
+
+    def _voice_prompt(self, ref_audio, ref_text=None, x_vector_only=True):
+        """create_voice_clone_prompt com cache pelo arquivo de referência."""
+        path = Path(ref_audio)
+        try:
+            stat = path.stat()
+            stamp = (stat.st_size, stat.st_mtime_ns)
+        except OSError:
+            stamp = None
+        key = (self.config.QWEN_TTS_MODEL, str(path), stamp, ref_text or "", bool(x_vector_only))
+        if stamp is not None and key in _prompt_cache:
+            return _prompt_cache[key]
+        prompt = self.model.create_voice_clone_prompt(
+            ref_audio=ref_audio, ref_text=ref_text, x_vector_only_mode=x_vector_only,
+        )
+        if stamp is not None:
+            if len(_prompt_cache) >= 8:
+                _prompt_cache.pop(next(iter(_prompt_cache)))
+            _prompt_cache[key] = prompt
+        return prompt
 
     def _br_accent_prompt(self, reference_audio: str):
         """Timbre from the reference voice, speaking style from a pt-BR example.
@@ -528,10 +545,15 @@ class QwenTTSWrapper:
             if progress:
                 progress(done[0] / total, f"{done[0]}/{total} cues")
 
+    def _say(self, text: str) -> str:
+        """Dicionário de pronúncia: troca só a fala, a legenda continua igual."""
+        from pronunciations import apply
+        return apply(text, getattr(self.config, "PRONUNCIATIONS", None) or {})
+
     def synthesize_batch(self, cues: list[SRTCue], segments_dir: Path, progress=None,
                          speaker_of: dict | None = None) -> list[str | None]:
         speaker_of = speaker_of or {}
-        items = [(c, _clean_text(c.text)) for c in cues]
+        items = [(c, self._say(_clean_text(c.text))) for c in cues]
         results: dict[int, str | None] = {}
         batch_size = self.config.QWEN_BATCH_SIZE
 

@@ -127,6 +127,21 @@ class QueuePauseTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.queue.set_paused(value)
 
+    def test_move_job_reorders_and_prioritizes(self):
+        with self.queue._lock:
+            self.queue._queue = [{"session_id": s, "project_id": s, "status": "queued", "config_overrides": {}} for s in ("a", "b", "c")]
+        try:
+            self.assertEqual(self.queue.move_job("c", "top"), ["c", "a", "b"])
+            self.assertEqual(self.queue.move_job("a", "down"), ["c", "b", "a"])
+            self.assertEqual(self.queue.move_job("a", "up"), ["c", "a", "b"])
+            positions = {j["session_id"]: j.get("position") for j in self.queue.get_all_jobs()}
+            self.assertEqual(positions, {"c": 1, "a": 2, "b": 3})
+            with self.assertRaises(ValueError):
+                self.queue.move_job("nada", "top")
+        finally:
+            with self.queue._lock:
+                self.queue._queue = []
+
     def test_parallel_progress_callbacks_share_one_pause_interval(self):
         from queue_pause import pause_path
         pause_path(self.root).touch()

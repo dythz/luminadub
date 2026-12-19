@@ -302,6 +302,12 @@ function registerIpc() {
     return {...podCache,monitor:monitorSummary()};
   });
   startMonitorWatch();
+  ipcMain.handle('app:notify',(event,data)=>{
+    trustedSettings(event);
+    const title=String(data?.title||'LuminaDub').slice(0,80),body=String(data?.body||'').slice(0,240);
+    if(Notification.isSupported())new Notification({title,body}).show();
+    return {ok:true};
+  });
   ipcMain.on('uploads:state',(event,busy)=>{try{trustedSettings(event);uploadsInFlight=busy===true;}catch{}});
   ipcMain.handle('updates:check',event=>{trustedSettings(event);return checkForUpdates(true);});
   ipcMain.handle('updates:state',event=>{trustedSettings(event);return updateService.state;});

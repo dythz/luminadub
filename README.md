@@ -103,6 +103,10 @@ Na aba Fila, use **Pausar fila** e **Retomar fila**. A pausa é cooperativa: pod
 - **Corrigir fala:** abra uma aula no player, escolha a fala, edite o texto e gere uma prévia. Ao aplicar, só aquela voz é sintetizada; a sincronização e a montagem do vídeo são refeitas. Aulas antigas sem segmentos de voz precisam ser geradas novamente.
 - **Limpar temporários:** mostra uma estimativa conservadora de espaço recuperável em aulas concluídas e ociosas. Mantém entradas, resultados, modelos e materiais essenciais para futuras correções.
 - **Vozes por pessoa:** o áudio é analisado e cada pessoa que fala ganha uma voz clonada própria na dublagem. Com uma pessoa só (o caso comum das aulas), nada muda. A contagem aparece no progresso da transcrição.
+- **Pastas na Biblioteca:** crie coleções ("NK", "Módulos 2024"), mova um curso pelo botão de pasta do cartão e filtre a Biblioteca por elas. Excluir a pasta não apaga nenhum curso.
+- **Dicionário de pronúncia:** em Opções avançadas, troque como a IA fala nomes e termos técnicos (ex.: ComfyUI → cômfi you ai). Só a voz muda; as legendas continuam com o texto original.
+- **Prioridade na fila:** aulas que ainda esperam podem subir uma posição ou ir direto para o topo, pelo botão na linha da aula.
+- **Diagnóstico:** o botão no topo confere placa, perfil, PyTorch/CUDA, FFmpeg, modelos, disco, fila e conexão, com o resultado pronto para copiar.
 - **Painel RunPod:** acompanha conexão, trabalhos e GPU. Vincule em Conexão uma chave da conta com permissão `pods:read` para consultar o Pod e a tarifa em `GET https://api.runpod.io/v2/pods/{id}`. A chave é cifrada no Windows e não é enviada ao servidor do Pod. A estimativa considera a tarifa atual desde a última inicialização e exclui armazenamento; consulte a fatura no RunPod. Não há aluguel ou desligamento automático.
 
 Com a GPU do RunPod, a fila, a biblioteca e o progresso ficam no PC. Corrigir fala e prévia de voz rodam na placa do PC.

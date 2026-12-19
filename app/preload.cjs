@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('luminadub', Object.freeze({
   checkUpdates:() => ipcRenderer.invoke('updates:check'),
   getUpdateState:() => ipcRenderer.invoke('updates:state'),
   setUploadState:busy => ipcRenderer.send('uploads:state',busy===true),
+  notify:data => ipcRenderer.invoke('app:notify', data),
   // Caminho do vídeo no PC, para "Só assistir" tocar o arquivo sem copiar.
   filePath:file => { try { return webUtils.getPathForFile(file) || ''; } catch { return ''; } },
   onUpdateState:listener => {

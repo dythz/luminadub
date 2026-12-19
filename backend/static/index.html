@@ -603,6 +603,19 @@ body{background-image:none!important}
 </div>
 <p id="vocalHint" class="opt-hint"></p>
 </div>
+<div class="sm:col-span-2 pt-4 mt-1 border-t border-white/5">
+<div class="flex items-center justify-between gap-3">
+<label class="field-label !mb-0" for="pronFrom">Dicionário de pronúncia</label>
+<span class="text-[11px] text-on-surface-variant">opcional</span>
+</div>
+<p class="opt-hint">Como a IA deve falar nomes e termos técnicos. As legendas não mudam.</p>
+<div class="flex flex-col sm:flex-row gap-2 mt-2">
+<input id="pronFrom" class="group-input flex-1" maxlength="80" placeholder="Como está escrito (ComfyUI)"/>
+<input id="pronTo" class="group-input flex-1" maxlength="120" placeholder="Como falar (cômfi you ai)"/>
+<button type="button" id="pronAdd" class="glaze h-9 px-4 text-[12.5px] font-medium">Adicionar</button>
+</div>
+<div id="pronList" class="mt-2 space-y-1"></div>
+</div>
 </div>
 </details>
 
@@ -628,7 +641,7 @@ Iniciar dublagem
 <div class="glass panel-ring rounded-[24px] p-5 sm:p-6 mt-5">
 <div class="flex items-center justify-between mb-5">
 <h3 class="text-sm font-medium flex items-center gap-2 text-on-surface-variant">Etapas <span id="eq" class="eq hidden"><span></span><span></span><span></span><span></span></span></h3>
-<span id="progressPct" class="text-3xl font-light tracking-tight text-transparent bg-clip-text title-shift">0%</span>
+<div class="text-right"><span id="progressPct" class="text-3xl font-light tracking-tight text-transparent bg-clip-text title-shift">0%</span><span id="podCost" class="block text-[11px] font-label text-on-surface-variant mt-1" hidden></span></div>
 </div>
 <div id="stageList" class="space-y-2 flex-1">
 <div class="flex items-center gap-2.5 opacity-30" data-stage="extract"><span class="material-symbols-outlined text-on-surface-variant" style="font-size:16px">radio_button_unchecked</span><div class="flex-1 min-w-0"><div class="flex items-center justify-between"><p class="text-xs font-semibold truncate">Extrair áudio</p><span class="stage-pct text-[10px] font-label text-on-surface-variant ml-1 hidden">0%</span></div><div class="h-0.5 w-full bg-surface-container-high rounded-full mt-1 overflow-hidden hidden stage-bar"><div class="h-full bg-gradient-to-r from-primary-dim to-tertiary rounded-full" style="width:0%"></div></div></div></div>
@@ -1461,10 +1474,14 @@ function folderCard(root,items){
             if(sp.module!==lastMod){lastMod=sp.module;if(sp.module){var h=document.createElement('div');h.className='mod-label';h.innerHTML='<span></span>';h.firstChild.textContent=sp.module;body.appendChild(h)}}
             var ic=Q_ICON[it.state],row=document.createElement('div');
             row.className='lesson-row'+(it.state==='done'?' clickable':'');
-            row.innerHTML='<span class="material-symbols-outlined '+ic[1]+'" style="font-size:17px;'+(ic[2]?"font-variation-settings:'FILL' 1":'')+'">'+ic[0]+'</span><span class="name"></span>'+(it.state==='running'?'<span class="meta" style="color:#7FB6FF">'+Math.round((it.job.progress||0)*100)+'%</span>':'');
+            row.innerHTML='<span class="material-symbols-outlined '+ic[1]+'" style="font-size:17px;'+(ic[2]?"font-variation-settings:'FILL' 1":'')+'">'+ic[0]+'</span><span class="name"></span>'+
+                (it.state==='running'?'<span class="meta" style="color:#7FB6FF">'+Math.round((it.job.progress||0)*100)+'%</span>':'')+
+                (it.job&&it.job.position?'<span class="meta">#'+it.job.position+'</span>':'')+
+                (it.state==='queued'&&it.job?'<button type="button" data-m="up" class="icon-btn !w-7 !h-7" title="Subir uma posição"><span class="material-symbols-outlined" style="font-size:15px">arrow_upward</span></button><button type="button" data-m="top" class="icon-btn !w-7 !h-7" title="Mandar para o topo da fila"><span class="material-symbols-outlined" style="font-size:15px">vertical_align_top</span></button>':'');
             row.children[1].textContent=sp.lesson;
             if(it.state==='error')row.title='Falhou: '+(it.job.error||'erro');
             if(it.state==='done')row.onclick=function(){loadResults(it.job.project_id)};
+            row.querySelectorAll('[data-m]').forEach(function(b){b.onclick=function(e){e.stopPropagation();moveQueueJob(it.job.session_id,b.getAttribute('data-m'))}});
             body.appendChild(row);
         });
         div.appendChild(body);
@@ -1506,7 +1523,12 @@ function updateIsland(jobs){
 function drawQueue(){
     var jobs=lastJobs;
     updateIsland(jobs);
-    var key=JSON.stringify([jobs.map(function(j){return [j.id,j.status,j.result,Math.round((j.progress||0)*100),j.stage]}),uploadPending.length,queueOpen]);
+    // Aviso do Windows quando a fila inteira termina.
+    var pendingNow=jobs.some(function(j){return j.status==='queued'||j.status==='running'})||uploadPending.length>0;
+    if(pendingNow)queueHadPending=true;
+    else if(queueHadPending){queueHadPending=false;notifyQueueDone(jobs)}
+    drawPodCost();
+    var key=JSON.stringify([jobs.map(function(j){return [j.id,j.status,j.result,Math.round((j.progress||0)*100),j.stage,j.position]}),uploadPending.length,queueOpen]);
     if(key===lastQueueKey)return;
     lastQueueKey=key;
     var list=document.getElementById('queueList');
@@ -1820,6 +1842,87 @@ function openDiagnostics(){
     }).catch(function(e){body.innerHTML='<p class="text-error">Não foi possível rodar o diagnóstico: '+esc(e.message||e)+'</p>'});
 }
 document.getElementById('diagnosticsBtn').onclick=openDiagnostics;
+
+// ── DICIONÁRIO DE PRONÚNCIA ──
+var pronunciations=[];
+function loadPronunciations(){
+    fetch('/api/pronunciations').then(function(r){return r.json()}).then(function(d){pronunciations=d.entries||[];drawPronunciations()}).catch(function(){});
+}
+function drawPronunciations(){
+    var box=document.getElementById('pronList');if(!box)return;
+    box.innerHTML='';
+    pronunciations.forEach(function(p){
+        var row=document.createElement('div');row.className='flex items-center gap-2 text-[12.5px] min-w-0';
+        row.innerHTML='<span class="mod-chip"><span></span></span><span class="text-on-surface-variant">→</span><span class="flex-1 truncate"></span><button type="button" class="icon-btn danger !w-7 !h-7" title="Remover"><span class="material-symbols-outlined" style="font-size:15px">delete</span></button>';
+        row.querySelector('.mod-chip span').textContent=p.from;
+        row.children[2].textContent=p.to;
+        row.querySelector('button').onclick=function(){removePronunciation(p.from)};
+        box.appendChild(row);
+    });
+}
+function addPronunciation(){
+    var from=document.getElementById('pronFrom').value.trim(),to=document.getElementById('pronTo').value.trim();
+    if(!from||!to){toast('Preencha os dois campos','err');return}
+    fetch('/api/pronunciations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({from:from,to:to})})
+        .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
+        .then(function(res){
+            if(!res.ok)throw new Error(res.d.error||'Não deu para salvar');
+            document.getElementById('pronFrom').value='';document.getElementById('pronTo').value='';
+            toast('Pronúncia salva','ok');return loadPronunciations();
+        })
+        .catch(function(e){toast(e.message||'Não deu para salvar','err')});
+}
+function removePronunciation(from){
+    fetch('/api/pronunciations',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({from:from})})
+        .then(function(r){if(!r.ok)throw new Error();return loadPronunciations()})
+        .catch(function(){toast('Não deu para remover','err')});
+}
+document.getElementById('pronAdd').onclick=addPronunciation;
+document.getElementById('pronTo').onkeydown=function(e){if(e.key==='Enter')addPronunciation()};
+loadPronunciations();
+
+// ── FILA: prioridade das aulas que ainda esperam ──
+function moveQueueJob(sessionId,action){
+    fetch('/api/queue/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sessionId,action:action})})
+        .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
+        .then(function(res){
+            if(!res.ok)throw new Error(res.d.error||'Não deu para mover');
+            lastQueueKey='';renderQueue();toast(action==='top'?'Aula mandada para o topo da fila':'Ordem da fila atualizada','ok');
+        })
+        .catch(function(e){toast(e.message||'Não deu para mover','err')});
+}
+
+// ── AVISO QUANDO A FILA TERMINA ──
+var queueHadPending=false;
+function notifyQueueDone(jobs){
+    var done=jobs.filter(function(j){return j.status==='done'&&j.result==='ok'}).length;
+    var errors=jobs.filter(function(j){return j.status==='done'&&j.result==='error'}).length;
+    if(!done&&!errors)return;
+    var body=done+' aula'+(done!==1?'s':'')+' pronta'+(done!==1?'s':'')+(errors?' · '+errors+' com erro':'');
+    if(window.luminadub&&window.luminadub.notify)window.luminadub.notify({title:'LuminaDub terminou',body:body}).catch(function(){});
+    else toast(body,'ok');
+}
+
+// ── CUSTO DO POD (aparece quando o monitor do RunPod está configurado) ──
+var podRate=null;
+function loadPodCost(){
+    if(!window.luminadub||!window.luminadub.getPodMonitor)return;
+    window.luminadub.getPodMonitor().then(function(d){
+        if(d&&d.configured&&Number.isFinite(d.rate_usd_hour)){podRate=d.rate_usd_hour;drawPodCost()}
+    }).catch(function(){});
+}
+function drawPodCost(){
+    var el=document.getElementById('podCost');if(!el)return;
+    if(!podRate){el.hidden=true;return}
+    var run=(lastJobs||[]).filter(function(j){return j.status==='running'})[0];
+    var text='Pod US$ '+podRate.toFixed(2)+'/h';
+    if(run&&run.started_at){
+        var elapsed=Math.max(0,Date.now()/1000-run.started_at);
+        text+=' · esta aula ≈ US$ '+(podRate*elapsed/3600).toFixed(2);
+    }
+    el.textContent=text;el.hidden=false;
+}
+loadPodCost();setInterval(function(){drawPodCost()},15000);
 
 // ── CHUNKED UPLOAD ──
 async function uploadInChunks(file, fileIdx, totalFiles, signal, toLibrary){

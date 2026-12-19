@@ -72,6 +72,9 @@ from library_folders import FolderStore
 PLAYBACK = PlaybackStore(CONFIG.BASE_DIR / "data" / "playback.json")
 # Pastas da Biblioteca (agrupar cursos): dados no ambiente, não no navegador.
 LIBRARY_FOLDERS = FolderStore(CONFIG.BASE_DIR / "data" / "library_folders.json")
+from pronunciations import PronunciationStore
+# Dicionário de pronúncia aplicado na hora de gerar a voz.
+PRONUNCIATIONS = PronunciationStore(CONFIG.BASE_DIR / "data" / "pronunciations.json")
 
 # Modo misto: o app passa a URL e o token do Pod; a fila e a biblioteca ficam
 # aqui e só a dublagem roda na GPU do RunPod (veja remote_gpu.py).
@@ -262,6 +265,22 @@ def library_folder(folder_id):
         return jsonify(LIBRARY_FOLDERS.rename(folder_id, data.get("name")))
     except KeyError as error:
         return jsonify({"error": str(error).strip("'")}), 404
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@app.route("/api/pronunciations", methods=["GET", "POST", "DELETE"])
+def pronunciations():
+    """Dicionário de pronúncia (só afeta a voz gerada, não as legendas)."""
+    if request.method == "GET":
+        return jsonify({"entries": PRONUNCIATIONS.entries()})
+    data = request.get_json(silent=True) or {}
+    if request.method == "DELETE":
+        if not PRONUNCIATIONS.remove(data.get("from")):
+            return jsonify({"error": "Entrada não encontrada"}), 404
+        return jsonify({"deleted": True})
+    try:
+        return jsonify(PRONUNCIATIONS.add(data.get("from"), data.get("to")))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
 
@@ -727,9 +746,10 @@ class JobQueue(RestSupport, CancellationSupport, PauseSupport):
                 a = dict(self._active)
                 a.pop("run_fn", None)
                 jobs.append(a)
-            for j in self._queue:
+            for position, j in enumerate(self._queue, start=1):
                 s = dict(j)
                 s.pop("run_fn", None)
+                s["position"] = position  # 1 = o próximo a dublar
                 jobs.append(s)
             # Vídeos soltos: só os 10 últimos. Vídeos de pastas: todos (o site
             # mostra o progresso da pasta inteira, ex. "12/42 prontas").
@@ -739,6 +759,24 @@ class JobQueue(RestSupport, CancellationSupport, PauseSupport):
                 s.pop("run_fn", None)
                 jobs.append(s)
             return jobs
+
+    def move_job(self, session_id: str, action: str) -> list[str]:
+        """Muda a ordem de espera: 'top' (prioridade), 'up' ou 'down'."""
+        with self._lock:
+            ids = [job["session_id"] for job in self._queue]
+            if session_id not in ids:
+                raise ValueError("A aula não está esperando na fila")
+            index = ids.index(session_id)
+            if action == "top":
+                self._queue.insert(0, self._queue.pop(index))
+            elif action == "up" and index > 0:
+                self._queue[index - 1], self._queue[index] = self._queue[index], self._queue[index - 1]
+            elif action == "down" and index < len(self._queue) - 1:
+                self._queue[index + 1], self._queue[index] = self._queue[index], self._queue[index + 1]
+            elif action not in ("top", "up", "down"):
+                raise ValueError("Ação inválida")
+            self._persist_queue_locked()
+            return [job["session_id"] for job in self._queue]
 
     @property
     def queue_length(self) -> int:
@@ -1373,6 +1411,15 @@ def pause_queue():
         return jsonify({"error": "Não foi possível salvar a pausa. Tente novamente."}), 500
 
 
+@app.route("/api/queue/move", methods=["POST"])
+def move_queue_job():
+    data = request.get_json(silent=True) or {}
+    try:
+        return jsonify({"queue": job_queue.move_job(data.get("session_id"), data.get("action"))})
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
 @app.route("/api/queue/cancel", methods=["POST"])
 def cancel_queue_jobs():
     try:
@@ -1760,11 +1807,6 @@ if _IS_MAIN_PROCESS:
     # A placa só é usada depois da escolha na tela de abertura ("Dublar" liga o
     # aquecimento pelo /api/warmup; "Só assistir" deixa a placa em descanso).
     job_queue.hold_for_choice(45)
-    # Vai aquecendo enquanto a pessoa lê a escolha: se ela escolher "Assistir",
-    # set_resting descarrega o worker em seguida, então o desperdício é pequeno
-    # e quem escolhe "Dublar" já encontra parte do caminho pronta.
-    if not job_queue.resting:
-        Thread(target=job_queue._ensure_worker_alive, daemon=True).start()
     try:
         from studio import recover_commits
         recover_commits(CONFIG.PROJECTS_DIR)
@@ -1780,6 +1822,11 @@ if _IS_MAIN_PROCESS:
 
 
 if __name__ == "__main__":
+    # Vai aquecendo enquanto a pessoa lê a escolha da abertura: se ela escolher
+    # "Assistir", set_resting descarrega o worker em seguida, então o desperdício
+    # é pequeno e quem escolhe "Dublar" já encontra parte do caminho pronta.
+    if not job_queue.resting:
+        Thread(target=job_queue._ensure_worker_alive, daemon=True).start()
     # DUB_PORT: uma porta por placa quando o pod tem várias (runpod/iniciar.sh).
     PORT = int(os.environ.get("DUB_PORT", "5000"))
     print("\n  +======================================+")

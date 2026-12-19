@@ -1,4 +1,6 @@
+import json
 import logging
+import shutil
 import time
 from pathlib import Path
 
@@ -7,6 +9,51 @@ from models.tts_edge import EdgeTTSWrapper
 from utils import StageResult, read_srt, get_audio_duration
 
 logger = logging.getLogger("dubbing")
+
+
+def _pronounced(text: str, config: Config) -> str:
+    """Troca termos do dicionário de pronúncia só na fala (a legenda não muda)."""
+    from pronunciations import apply
+    return apply(text, getattr(config, "PRONUNCIATIONS", None) or {})
+
+
+# Voz do curso: a mesma referência em todas as aulas, para o narrador não
+# mudar de timbre de uma aula para outra.
+def _course_root(project_dir: Path) -> str:
+    try:
+        meta = json.loads((project_dir / "meta.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    rel = meta.get("rel_path") if isinstance(meta, dict) else ""
+    return str(rel).split("/")[0].strip() if rel else ""
+
+
+def _course_voice_path(config: Config, course: str) -> Path:
+    import hashlib
+    key = hashlib.sha1(course.encode("utf-8")).hexdigest()[:16]
+    return Path(config.BASE_DIR) / "data" / "voice_profiles" / (key + ".wav")
+
+
+def _course_voice(config: Config, course: str):
+    if not course:
+        return None
+    path = _course_voice_path(config, course)
+    return str(path) if path.exists() else None
+
+
+def _save_course_voice(config: Config, course: str, reference: str) -> None:
+    if not course:
+        return
+    try:
+        target = _course_voice_path(config, course)
+        if target.exists():
+            return
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(reference, target)
+        logger.info(f"[SYNTHESIZE] Voz do curso '{course}' guardada para as próximas aulas")
+    except OSError as error:
+        logger.warning(f"[SYNTHESIZE] Não deu para guardar a voz do curso ({error})")
+
 
 def synthesize(project_dir: Path, config: Config, progress=None) -> StageResult:
     try:
@@ -17,6 +64,9 @@ def synthesize(project_dir: Path, config: Config, progress=None) -> StageResult:
         segments_dir = work_dir / "pt_segments"
         segments_dir.mkdir(parents=True, exist_ok=True)
         cues = read_srt(pt_srt_path)
+        # Dicionário de pronúncia salvo no ambiente.
+        from pronunciations import read_pronunciations
+        config.PRONUNCIATIONS = read_pronunciations(Path(config.BASE_DIR) / "data" / "pronunciations.json")
         tts_engine = config.tts_engine
         logger.info(f"[SYNTHESIZE] Engine: {tts_engine}, Cues: {len(cues)}")
         if tts_engine == "qwen":
@@ -48,6 +98,13 @@ def _qwen_reference(project_dir, config, progress):
     if not vocals_path.exists():
         return None, None, False
 
+    # Mesma voz em todas as aulas deste curso (a 1ª aula guarda a referência).
+    course = _course_root(project_dir)
+    saved_voice = _course_voice(config, course)
+    if saved_voice:
+        logger.info(f"[SYNTHESIZE] Reaproveitando a voz do curso '{course}'")
+        return saved_voice, None, False
+
     window = None
     en_srt = work_dir / "en.srt"
     if en_srt.exists():
@@ -71,6 +128,7 @@ def _qwen_reference(project_dir, config, progress):
             ref_path = enhanced
         except Exception as e:
             logger.warning(f"[SYNTHESIZE] Reference enhance failed ({e}); using raw clip")
+    _save_course_voice(config, course, str(ref_path))
     if not config.QWEN_BR_ACCENT_EXAMPLE:
         # Timbre only: one consistent voice, the narrator's, for every line.
         return str(ref_path), None, False
@@ -179,9 +237,10 @@ def _synthesize_edge(config, cues, segments_dir, progress):
     for i, cue in enumerate(cues):
         out_path = str(segments_dir / f"{cue.index:03d}.wav")
         try:
-            rate = _estimate_edge_rate(cue.text, cue.duration())
+            spoken = _pronounced(cue.text, config)
+            rate = _estimate_edge_rate(spoken, cue.duration())
             wrapper.set_rate(rate)
-            wrapper.synthesize(cue.text, out_path)
+            wrapper.synthesize(spoken, out_path)
             dur = get_audio_duration(Path(out_path))
             if dur < 0.1:
                 warnings.append(f"Cue {cue.index}: generated audio is silent")
