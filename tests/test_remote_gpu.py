@@ -193,9 +193,11 @@ class RemoteGpuTests(unittest.TestCase):
         self.assertIsNone(remote_gpu.from_env({"DUB_REMOTE_GPU_URL": ORIGIN, "DUB_REMOTE_GPU_TOKEN": "curto"}))
 
     def test_other_providers_are_accepted(self):
-        remote = remote_gpu.from_env({"DUB_REMOTE_GPU_URL": "https://gpu.example.com", "DUB_REMOTE_GPU_TOKEN": TOKEN})
-        self.assertIsNotNone(remote)
-        self.assertEqual(remote.origin, "https://gpu.example.com")
+        # Sem montar o RemoteGPU: o CI leve não instala a biblioteca requests.
+        self.assertTrue(remote_gpu.valid_origin("https://gpu.example.com"))
+        self.assertTrue(remote_gpu.valid_origin(ORIGIN))
+        for url in ("http://gpu.example.com", "https://127.0.0.1", "https://gpu.local", "https://abc-5000.proxy.runpod.net.evil.test"):
+            self.assertFalse(remote_gpu.valid_origin(url), url)
 
     def test_chunk_upload_goes_in_parallel_and_resumes(self):
         pod = FakePod()
