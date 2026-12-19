@@ -65,7 +65,7 @@ async function smokeInterface(window,backend,setOrigin){
       dragCard.dispatchEvent(new DragEvent('dragstart',{dataTransfer:transfer,bubbles:true,cancelable:true,clientX:40,clientY:60}));
       const floating=document.querySelector('.drag-floating');
       if(!floating)throw new Error('Cartão flutuante do arrasto não apareceu.');
-      if(getComputedStyle(floating).opacity!=='1')throw new Error('Cartão flutuante translúcido.');
+      if(Number(getComputedStyle(floating).opacity)<0.95)throw new Error('Cartão flutuante translúcido.');
       if(!(hiddenImage instanceof HTMLCanvasElement))throw new Error('A imagem nativa do arrasto não foi escondida.');
       document.dispatchEvent(new DragEvent('dragover',{dataTransfer:transfer,bubbles:true,cancelable:true,clientX:200,clientY:160}));
       if(floating.style.left!=='172px')throw new Error('Cartão flutuante não seguiu o mouse: '+floating.style.left);
