@@ -68,7 +68,10 @@ CONFIG.ensure_dirs()
 
 from playback import PlaybackStore
 import watch_library
+from library_folders import FolderStore
 PLAYBACK = PlaybackStore(CONFIG.BASE_DIR / "data" / "playback.json")
+# Pastas da Biblioteca (agrupar cursos): dados no ambiente, não no navegador.
+LIBRARY_FOLDERS = FolderStore(CONFIG.BASE_DIR / "data" / "library_folders.json")
 
 # Modo misto: o app passa a URL e o token do Pod; a fila e a biblioteca ficam
 # aqui e só a dublagem roda na GPU do RunPod (veja remote_gpu.py).
@@ -222,6 +225,45 @@ def _library_files(project_id: str) -> list[Path]:
         return []
     target = LIBRARY_DIR / _library_name(project_id, video)
     return [p for p in (target, target.with_suffix(".pt.srt"), target.with_suffix(".en.srt")) if p.exists()]
+
+
+@app.route("/api/library/folders", methods=["GET", "POST"])
+def library_folders():
+    """Pastas que agrupam cursos na Biblioteca (não apagam nenhum vídeo)."""
+    if request.method == "GET":
+        return jsonify(LIBRARY_FOLDERS.state())
+    data = request.get_json(silent=True) or {}
+    try:
+        return jsonify(LIBRARY_FOLDERS.create(data.get("name")))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@app.route("/api/library/folders/assign", methods=["POST"])
+def library_folders_assign():
+    data = request.get_json(silent=True) or {}
+    try:
+        return jsonify(LIBRARY_FOLDERS.assign(data.get("course"), data.get("folder")))
+    except KeyError as error:
+        return jsonify({"error": str(error).strip("'")}), 404
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@app.route("/api/library/folders/<folder_id>", methods=["PATCH", "DELETE"])
+def library_folder(folder_id):
+    import re
+    if not re.fullmatch(r"[a-f0-9]{8}", folder_id):
+        return jsonify({"error": "Pasta inválida"}), 404
+    try:
+        if request.method == "DELETE":
+            return jsonify({"deleted": True, "courses": LIBRARY_FOLDERS.delete(folder_id)})
+        data = request.get_json(silent=True) or {}
+        return jsonify(LIBRARY_FOLDERS.rename(folder_id, data.get("name")))
+    except KeyError as error:
+        return jsonify({"error": str(error).strip("'")}), 404
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
 
 
 @app.route("/api/library/group", methods=["POST"])
@@ -1015,6 +1057,22 @@ def gpu_status():
         return jsonify(parse_gpu_status(out))
     except Exception:
         return jsonify({"ok": False})
+
+
+@app.route("/api/diagnostics")
+def diagnostics():
+    """Checagem do ambiente sob demanda (botão Diagnóstico do app)."""
+    from diagnostics import run_diagnostics
+    jobs = job_queue.get_all_jobs()
+    queue_state = {
+        "running": sum(1 for job in jobs if job.get("status") == "running"),
+        "queued": sum(1 for job in jobs if job.get("status") == "queued"),
+        "paused": job_queue._paused,
+        "resting": job_queue.resting,
+        "worker": bool(job_queue._worker_process and job_queue._worker_process.is_alive()),
+    }
+    origin = REMOTE.origin.split("//")[-1] if REMOTE is not None else None
+    return jsonify(run_diagnostics(CONFIG, queue_state, origin))
 
 
 @app.route("/api/downloads")

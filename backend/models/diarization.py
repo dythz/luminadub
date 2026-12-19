@@ -168,6 +168,85 @@ def cluster_embeddings(embeddings: np.ndarray, threshold: float,
 
 # ── Fala → pessoa ───────────────────────────────────────────────────────────
 
+def word_speakers(words, segments, labels) -> list[int]:
+    """Pessoa de cada palavra pela maior sobreposição com os trechos de fala."""
+    out = []
+    last = 0
+    for word in words:
+        try:
+            start, end = float(word.get("start", 0)), float(word.get("end", 0))
+        except (TypeError, ValueError):
+            out.append(last)
+            continue
+        best, best_overlap = None, 0.0
+        for seg, label in zip(segments, labels):
+            overlap = min(end, seg["end"]) - max(start, seg["start"])
+            if overlap > best_overlap:
+                best, best_overlap = int(label), overlap
+        if best is not None:
+            last = best
+        out.append(last)
+    return out
+
+
+def _merge_tiny_runs(runs, min_words: int, min_seconds: float):
+    """Um "ok" de outra pessoa no meio da fala não vira uma fala sozinho:
+    junta no vizinho com mais palavras."""
+    while len(runs) > 1:
+        small = None
+        for i, (_, words) in enumerate(runs):
+            if len(words) < min_words and words and words[-1]["end"] - words[0]["start"] < min_seconds:
+                small = i
+                break
+        if small is None:
+            break
+        left = runs[small - 1] if small > 0 else None
+        right = runs[small + 1] if small + 1 < len(runs) else None
+        target = left if (left is not None and (right is None or len(left[1]) >= len(right[1]))) else right
+        target[1].extend(runs[small][1])
+        target[1].sort(key=lambda w: float(w.get("start", 0)))
+        runs.pop(small)
+    # Depois de juntar, dois vizinhos podem ter ficado com a mesma pessoa.
+    merged = []
+    for speaker, words in runs:
+        if merged and merged[-1][0] == speaker:
+            merged[-1][1].extend(words)
+            merged[-1][1].sort(key=lambda w: float(w.get("start", 0)))
+        else:
+            merged.append([speaker, words])
+    return merged
+
+
+def split_cues_by_speaker(cues, words, speakers, min_words: int = 2, min_seconds: float = 0.8):
+    """Divide uma fala quando a pessoa muda no meio. Devolve (falas, fala -> pessoa)."""
+    from utils import SRTCue
+    new_cues, cue_speaker = [], {}
+    index = 0
+    for cue in cues:
+        inside = [(w, s) for w, s in zip(words, speakers)
+                  if cue.start <= (float(w.get("start", 0)) + float(w.get("end", 0))) / 2 < cue.end]
+        runs = []
+        for word, speaker in inside:
+            if runs and runs[-1][0] == speaker:
+                runs[-1][1].append(word)
+            else:
+                runs.append([speaker, [word]])
+        runs = _merge_tiny_runs(runs, min_words, min_seconds)
+        if not runs:
+            index += 1
+            new_cues.append(SRTCue(index=index, start=cue.start, end=cue.end, text=cue.text))
+            cue_speaker[index] = 0
+            continue
+        for i, (speaker, run_words) in enumerate(runs):
+            index += 1
+            start = cue.start if i == 0 else float(run_words[0].get("start", cue.start))
+            end = cue.end if i == len(runs) - 1 else float(run_words[-1].get("end", cue.end))
+            text = " ".join(str(w.get("word", "")).strip() for w in run_words).strip() or cue.text
+            new_cues.append(SRTCue(index=index, start=max(start, cue.start), end=min(max(end, start + 0.2), cue.end), text=text))
+            cue_speaker[index] = speaker
+    return new_cues, cue_speaker
+
+
 def cues_to_speakers(cues, segments, labels) -> dict:
     """Para cada fala, a pessoa que mais ocupa o tempo dela (ou a mais próxima)."""
     by_cue = {}
@@ -242,19 +321,20 @@ def load_speaker_voices(work_dir: Path) -> tuple[dict, dict]:
 # ── Etapa completa ─────────────────────────────────────────────────────────
 
 def detect_speakers(audio_path: Path, words: list[dict], cues, config,
-                    work_dir: Path, progress=None) -> dict:
-    """Detecta as pessoas e grava work/speakers.json. Nunca levanta exceção:
-    um problema aqui só significa dublar com uma voz só, como antes."""
+                    work_dir: Path, progress=None) -> tuple[dict, list]:
+    """Detecta as pessoas, divide a fala quando a pessoa muda e grava
+    work/speakers.json. Devolve (dados, falas). Nunca levanta exceção: um
+    problema aqui só significa dublar com uma voz só, como antes."""
     empty = {"count": 0, "speakers": {}, "cues": {}}
     path = work_dir / "speakers.json"
     try:
         if not config.DIARIZE_SPEAKERS or not audio_path.exists():
-            return empty
+            return empty, cues
         segments = speech_segments(words, gap=config.SPEAKER_GAP,
                                    min_sec=config.SPEAKER_MIN_SECONDS)
         if len(segments) < 2:
             path.unlink(missing_ok=True)
-            return empty
+            return empty, cues
         if progress:
             progress(0.05, desc=f"Ouvindo as vozes ({len(segments)} trechos)...")
 
@@ -270,7 +350,7 @@ def detect_speakers(audio_path: Path, words: list[dict], cues, config,
             kept.append(seg)
         if len(wavs) < 2:
             path.unlink(missing_ok=True)
-            return empty
+            return empty, cues
         if progress:
             progress(0.35, desc=f"Comparando {len(wavs)} trechos de fala...")
         embeddings = embedder.embed(wavs)
@@ -284,6 +364,10 @@ def detect_speakers(audio_path: Path, words: list[dict], cues, config,
         )
         count = len(np.unique(labels))
         by_cue = cues_to_speakers(cues, kept, labels)
+        if count > 1:
+            # Uma legenda que mistura duas pessoas vira duas falas, cada uma com
+            # a voz de quem está falando.
+            cues, by_cue = split_cues_by_speaker(cues, words, word_speakers(words, kept, labels))
 
         speakers = {}
         ref_dir = work_dir / "speaker_refs"
@@ -323,7 +407,7 @@ def detect_speakers(audio_path: Path, words: list[dict], cues, config,
             logger.info("[SPEAKERS] Uma pessoa só: dublagem com a voz do narrador")
         if progress:
             progress(1.0, desc=f"{data['count']} voz(es) detectada(s)")
-        return data
+        return data, cues
     except Exception as error:
         logger.warning(f"[SPEAKERS] Detecção de vozes falhou ({error}); usando uma voz só")
-        return empty
+        return empty, cues

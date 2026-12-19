@@ -11,6 +11,7 @@ try:  # numpy/scipy não existem no CI leve, que só instala flask e psutil
     import numpy as np
     from models.diarization import (  # noqa: E402
         cluster_embeddings, cues_to_speakers, load_speaker_voices, speech_segments,
+        split_cues_by_speaker, word_speakers,
     )
 except ImportError as error:
     raise unittest.SkipTest(f"sem dependências de áudio: {error}")
@@ -76,6 +77,36 @@ class CueMapping(unittest.TestCase):
         cues = [cue(1, 0.2, 1.5), cue(2, 2.2, 3.8), cue(3, 1.5, 2.5)]
         by_cue = cues_to_speakers(cues, segments, [0, 1])
         self.assertEqual(by_cue, {1: 0, 2: 1, 3: 0})
+
+
+class SplittingCues(unittest.TestCase):
+    def test_splits_a_cue_when_the_speaker_changes(self):
+        words = [
+            {"word": "Hello", "start": 0.1, "end": 0.5},
+            {"word": "there", "start": 0.6, "end": 1.0},
+            {"word": "Hi", "start": 2.1, "end": 2.4},
+            {"word": "friend", "start": 2.5, "end": 3.0},
+        ]
+        new_cues, by_cue = split_cues_by_speaker([cue(1, 0.0, 4.0)], words, [0, 0, 1, 1])
+        self.assertEqual([c.text for c in new_cues], ["Hello there", "Hi friend"])
+        self.assertEqual(by_cue, {1: 0, 2: 1})
+        self.assertEqual(new_cues[0].start, 0.0)
+        self.assertEqual(new_cues[-1].end, 4.0)
+
+    def test_a_one_word_interjection_stays_with_the_neighbour(self):
+        words = [
+            {"word": "A", "start": 0.1, "end": 0.4}, {"word": "B", "start": 0.5, "end": 0.9},
+            {"word": "ok", "start": 2.0, "end": 2.2},
+            {"word": "C", "start": 3.0, "end": 3.4}, {"word": "D", "start": 3.5, "end": 3.9},
+        ]
+        new_cues, by_cue = split_cues_by_speaker([cue(1, 0.0, 4.0)], words, [0, 0, 1, 0, 0])
+        self.assertEqual(len(new_cues), 1)
+        self.assertEqual(by_cue, {1: 0})
+
+    def test_word_gets_the_speaker_of_the_overlapping_segment(self):
+        segments = [{"start": 0.0, "end": 2.0}, {"start": 2.0, "end": 4.0}]
+        words = [{"start": 0.5, "end": 0.9}, {"start": 2.2, "end": 2.8}]
+        self.assertEqual(word_speakers(words, segments, [0, 1]), [0, 1])
 
 
 class SavedVoices(unittest.TestCase):

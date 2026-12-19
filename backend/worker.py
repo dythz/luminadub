@@ -127,6 +127,16 @@ def _start_prefetch(prefetch_queue, current_project: str) -> None:
         if project_id == current_project or project_id in _prefetched:
             continue
         _prefetched.add(project_id)
+        # Sem folga na placa, adiantar o próximo vídeo só atrapalharia o atual
+        # (Demucs/Whisper disputando VRAM com o Qwen).
+        try:
+            from gpu_manager import GPUManager
+            free_mb = GPUManager.get_vram_usage()["free_mb"]
+        except Exception:
+            free_mb = 0
+        if free_mb < 2200:
+            logging.getLogger("dubbing").info("[OVERLAP] Pouca VRAM livre; o próximo vídeo roda na vez dele")
+            return
         import threading
         _prefetch_thread = threading.Thread(
             target=_prefetch_project, args=(project_id, overrides), name="prefetch", daemon=True

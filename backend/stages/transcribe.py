@@ -53,22 +53,23 @@ def transcribe(project_dir: Path, config: Config, progress=None) -> StageResult:
                 max_duration=config.MAX_CUE_DURATION,
             )
 
-            write_srt(cues, srt_path)
-            logger.info(f"[TRANSCRIBE] SRT cues: {len(cues)} -> {srt_path}")
-
             with open(words_path, "w", encoding="utf-8") as f:
                 json.dump(words, f, ensure_ascii=False, indent=2)
         finally:
             wrapper.unload()
 
-        # Quantas pessoas falam no vídeo: cada uma ganha uma voz na dublagem.
+        # Quantas pessoas falam no vídeo: cada uma ganha uma voz na dublagem,
+        # e a fala é dividida quando a pessoa muda no meio.
         speakers = {"count": 0}
         if config.DIARIZE_SPEAKERS:
             from models.diarization import detect_speakers
-            speakers = detect_speakers(
+            speakers, cues = detect_speakers(
                 audio_path, words, cues, config, work_dir,
                 progress=(lambda frac, desc="": progress(0.7 + 0.25 * frac, desc=desc)) if progress else None,
             )
+
+        write_srt(cues, srt_path)
+        logger.info(f"[TRANSCRIBE] SRT cues: {len(cues)} -> {srt_path}")
 
         if progress:
             progress(1.0, desc=f"Transcription complete: {len(cues)} cues")

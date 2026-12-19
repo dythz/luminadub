@@ -14,6 +14,23 @@ tailwind.config={darkMode:"class",theme:{extend:{colors:{"background":"#08090B",
 :root{--ease-out:cubic-bezier(0.23,1,0.32,1);--ease-in-out:cubic-bezier(0.77,0,0.175,1);--ease-drawer:cubic-bezier(0.32,0.72,0,1);--aurora:linear-gradient(90deg,#7FB6FF 0%,#5FD4E8 45%,#7FE0B5 100%)}
 .material-symbols-outlined{font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24}
 body{font-family:'Geist',system-ui,sans-serif;letter-spacing:-.005em;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+/* App, não site: nada de selecionar texto sem querer ao clicar/arrastar. Campos de digitação continuam normais. */
+body{-webkit-user-select:none;user-select:none}
+input,textarea,select,[contenteditable="true"]{-webkit-user-select:text;user-select:text}
+/* Pastas da Biblioteca */
+.folder-chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:999px;font-size:12.5px;color:#9BA3AB;background:rgba(17,19,23,.72);border:1px solid rgba(127,182,255,.12);transition:color .15s ease,border-color .15s ease,background .15s ease;cursor:pointer}
+.folder-chip:hover{color:#F2F5F7;border-color:rgba(127,182,255,.3)}
+.folder-chip.on{color:#fff;background:linear-gradient(90deg,rgba(61,139,255,.32),rgba(95,212,232,.22));border-color:rgba(95,212,232,.45)}
+.folder-chip small{opacity:.6;font-variant-numeric:tabular-nums}
+.folder-option{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px;padding:11px 13px;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(255,255,255,.03);color:#e6edf5;font-size:13.5px;text-align:left;cursor:pointer}
+.folder-option:hover{border-color:rgba(127,182,255,.4);background:rgba(127,182,255,.08)}
+/* Diagnóstico */
+.diag-body{max-height:min(55vh,440px);overflow:auto}
+.diag-row{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid rgba(255,255,255,.06)}
+.diag-row:first-child{border-top:0}
+.diag-row div{min-width:0}
+.diag-row b{display:block;font-size:13px;font-weight:500}
+.diag-row small{display:block;font-size:12px;color:#9BA3AB;overflow-wrap:anywhere}
 .font-label{font-family:'Geist',system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .glass{background:rgba(17,19,23,0.72);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border:1px solid rgba(127,182,255,0.1);box-shadow:0 8px 32px rgba(0,0,0,0.3);transition:box-shadow .3s ease,border-color .3s ease}
 .glass:hover{border-color:rgba(127,182,255,0.2)}
@@ -493,6 +510,7 @@ body{background-image:none!important}
 </div>
 <div class="flex items-center justify-end gap-3 min-w-0 flex-1">
 <button type="button" id="processingSettings" class="glaze" style="font-size:11px;padding:8px 12px" aria-label="Escolher onde processar">Este PC ▾</button>
+<button type="button" id="diagnosticsBtn" class="glaze" style="font-size:11px;padding:8px 10px" aria-label="Diagnóstico do aplicativo" title="Diagnóstico do aplicativo"><span class="material-symbols-outlined" style="font-size:17px">monitor_heart</span></button>
 <span id="gpuWidget" class="hidden lg:flex items-center gap-2 text-xs text-on-surface-variant font-label" title="Placa de vídeo">
 <span id="gpuDot" class="size-1.5 bg-primary-dim rounded-full animate-pulse"></span><span id="gpuName">GPU</span>
 <span class="vram-bar"><div id="gpuBar" style="width:0%"></div></span>
@@ -652,6 +670,7 @@ Iniciar dublagem
 <button id="downloadAllBtn" onclick="downloadAll()" class="glaze h-11 px-5 rounded-full text-[13px] font-medium flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"><span class="material-symbols-outlined" style="font-size:17px">download</span><span id="downloadAllLabel">Baixar todos</span></button>
 </div>
 </div>
+<div id="libraryFolders" class="mt-6"></div>
 <div id="libraryGroup" class="hidden mt-6"></div>
 <div id="downloadsList" class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3 items-start"></div>
 </div>
@@ -1566,11 +1585,13 @@ function folderDownloadCard(root,vids,searching){
         '<div class="flex items-center gap-2 mt-4">'+
             '<button data-f="resume" class="glaze-cta flex-1 min-w-0 h-10 text-[13px] font-semibold flex items-center justify-center gap-1.5"><span class="material-symbols-outlined" style="font-size:18px;font-variation-settings:\'FILL\' 1">play_arrow</span><span class="truncate">'+(started?'Continuar':'Começar')+'</span></button>'+
             '<button data-f="zip" class="glaze h-10 w-10 grid place-items-center" title="Baixar o curso (.zip)"><span class="material-symbols-outlined" style="font-size:18px">folder_zip</span></button>'+
+            '<button data-f="move" class="glaze h-10 w-10 grid place-items-center" title="Guardar em uma pasta da Biblioteca"><span class="material-symbols-outlined" style="font-size:18px">drive_file_move</span></button>'+
             '<button data-f="toggle" class="glaze h-10 w-10 grid place-items-center" title="'+(open?'Esconder as aulas':'Ver as aulas')+'" aria-expanded="'+open+'"><span class="material-symbols-outlined" style="font-size:20px">'+(open?'expand_less':'expand_more')+'</span></button>'+
         '</div></div>';
     div.querySelector('.course-initials').textContent=courseInitials(root);
     div.querySelector('[data-f="toggle"]').onclick=function(){dlOpen[root]=!dlOpen[root];lastDownloadsKey='';drawDownloads()};
     div.querySelector('[data-f="zip"]').onclick=function(){zipLink(root,vids)};
+    div.querySelector('[data-f="move"]').onclick=function(){chooseLibraryFolder(root)};
     div.querySelector('[data-f="resume"]').onclick=function(){loadResults(resume.project_id)};
     if(open){
         var body=document.createElement('div');body.className='px-3 pb-3 -mt-1 flex flex-col max-h-96 overflow-y-auto';
@@ -1641,15 +1662,16 @@ function drawLibraryGroup(groups,searching){
 function drawDownloads(){
     var q=document.getElementById('downloadsSearch').value.trim().toLowerCase();
     var videos=allDownloads.filter(function(v){return !q||(v.rel_path||v.filename).toLowerCase().indexOf(q)!==-1});
-    var key=q+'|'+JSON.stringify([videos.map(function(v){return [v.project_id,v.modified]}),dlOpen]);
+    if(activeLibraryFolder)videos=videos.filter(function(v){var r=v.rel_path?splitRel(v.rel_path).root:'';return (libraryFolders.courses[r]||'')===activeLibraryFolder});
+    var key=q+'|'+activeLibraryFolder+'|'+JSON.stringify([videos.map(function(v){return [v.project_id,v.modified]}),dlOpen]);
     if(key===lastDownloadsKey)return;
     lastDownloadsKey=key;
     var list=document.getElementById('downloadsList');
     shownDownloads=videos;
     var totalMb=videos.reduce(function(a,v){return a+v.size_mb},0);
-    document.getElementById('downloadAllLabel').textContent=q?('Baixar '+videos.length+' encontrados · '+fmtSize(totalMb)):('Baixar todos ('+videos.length+') · '+fmtSize(totalMb));
+    document.getElementById('downloadAllLabel').textContent=q||activeLibraryFolder?('Baixar '+videos.length+' encontrados · '+fmtSize(totalMb)):('Baixar todos ('+videos.length+') · '+fmtSize(totalMb));
     document.getElementById('downloadAllBtn').disabled=!videos.length;
-    if(!videos.length){list.innerHTML=q?emptyState('search_off','Nada encontrado','Tente outra parte do nome da aula.',null,null,'sm:col-span-2 xl:col-span-3'):emptyState('video_library','Nenhum curso pronto ainda','Os cursos dublados aparecem aqui, organizados por módulo, prontos para assistir.','Dublar um curso','dub','sm:col-span-2 xl:col-span-3');return}
+    if(!videos.length){list.innerHTML=q?emptyState('search_off','Nada encontrado','Tente outra parte do nome da aula.',null,null,'sm:col-span-2 xl:col-span-3'):activeLibraryFolder?emptyState('folder_open','Pasta vazia','Abra um curso e use o botão de mover (ícone de pasta) para guardá-lo aqui.',null,null,'sm:col-span-2 xl:col-span-3'):emptyState('video_library','Nenhum curso pronto ainda','Os cursos dublados aparecem aqui, organizados por módulo, prontos para assistir.','Dublar um curso','dub','sm:col-span-2 xl:col-span-3');return}
     list.innerHTML='';
     // Pastas primeiro (por nome), depois os videos soltos (mais novos primeiro).
     var groups={},roots=[],loose=[];
@@ -1661,6 +1683,143 @@ function drawDownloads(){
     roots.sort(natCmp).forEach(function(r){list.appendChild(folderDownloadCard(r,groups[r],!!q))});
     loose.forEach(function(v){list.appendChild(downloadCard(v))});
 }
+
+// ── PASTAS DA BIBLIOTECA: agrupar cursos (não move nem apaga vídeos) ──
+var libraryFolders={folders:[],courses:{}},activeLibraryFolder=loadPrefs().libFolder||'';
+function loadLibraryFolders(){
+    return fetch('/api/library/folders').then(function(r){return r.json()}).then(function(d){
+        libraryFolders={folders:d.folders||[],courses:d.courses||{}};
+        if(activeLibraryFolder&&!libraryFolders.folders.some(function(f){return f.id===activeLibraryFolder})){activeLibraryFolder='';savePref('libFolder','')}
+        drawLibraryFolders();lastDownloadsKey='';drawDownloads();
+    }).catch(function(){});
+}
+function folderCount(id){return Object.keys(libraryFolders.courses).filter(function(c){return libraryFolders.courses[c]===id}).length}
+function drawLibraryFolders(){
+    var box=document.getElementById('libraryFolders');if(!box)return;
+    if(!libraryFolders.folders.length&&!activeLibraryFolder){box.innerHTML='';return}
+    box.innerHTML='<div class="flex flex-wrap items-center gap-2">'+
+        '<button type="button" class="folder-chip'+(!activeLibraryFolder?' on':'')+'" data-folder="">Todas</button>'+
+        libraryFolders.folders.map(function(f){
+            return '<button type="button" class="folder-chip'+(activeLibraryFolder===f.id?' on':'')+'" data-folder="'+esc(f.id)+'"><span class="material-symbols-outlined" style="font-size:16px">folder</span>'+esc(f.name)+'<small>'+folderCount(f.id)+'</small></button>';
+        }).join('')+
+        '<button type="button" class="folder-chip" id="folderNew"><span class="material-symbols-outlined" style="font-size:16px">create_new_folder</span>Nova pasta</button>'+
+        (activeLibraryFolder?'<button type="button" class="folder-chip" id="folderDelete" title="Excluir esta pasta (os cursos continuam)"><span class="material-symbols-outlined" style="font-size:16px">delete</span>Excluir pasta</button>':'')+
+        '</div>';
+    box.querySelectorAll('[data-folder]').forEach(function(b){
+        b.onclick=function(){activeLibraryFolder=b.getAttribute('data-folder')||'';savePref('libFolder',activeLibraryFolder);drawLibraryFolders();lastDownloadsKey='';drawDownloads()};
+    });
+    document.getElementById('folderNew').onclick=newLibraryFolder;
+    var del=document.getElementById('folderDelete');
+    if(del)del.onclick=function(){
+        var folder=libraryFolders.folders.filter(function(f){return f.id===activeLibraryFolder})[0];
+        confirmManagement({kind:'delete',title:'Excluir a pasta?',description:'"'+folder.name+'" sai da Biblioteca.',detail:'Os cursos continuam na Biblioteca, só ficam sem pasta.',accept:'Excluir pasta'}).then(function(yes){
+            if(!yes)return;
+            fetch('/api/library/folders/'+encodeURIComponent(activeLibraryFolder),{method:'DELETE'}).then(function(r){return r.json()}).then(function(d){
+                if(d.error)throw new Error(d.error);
+                activeLibraryFolder='';savePref('libFolder','');toast('Pasta excluída','ok');loadLibraryFolders();
+            }).catch(function(e){toast(e.message||'Não deu para excluir','err')});
+        });
+    };
+}
+function libraryFolderDialog(title,build){
+    var dialog=document.createElement('dialog');dialog.className='management-dialog';
+    var heading=document.createElement('h2');heading.textContent=title;
+    var body=document.createElement('div');body.className='mt-1';
+    var actions=document.createElement('div');actions.className='management-dialog-actions';
+    var close=document.createElement('button');close.type='button';close.className='management-dialog-cancel';close.textContent='Fechar';close.onclick=function(){dialog.close()};
+    actions.append(close);build(body,dialog);dialog.append(heading,body,actions);
+    dialog.addEventListener('close',function(){dialog.remove()},{once:true});
+    document.body.append(dialog);dialog.showModal();
+    return dialog;
+}
+function assignLibraryFolder(root,folderId){
+    return fetch('/api/library/folders/assign',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({course:root,folder:folderId})})
+        .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
+        .then(function(res){
+            if(!res.ok)throw new Error(res.d.error||'Não deu para mover');
+            toast(folderId?'Curso guardado na pasta':'Curso solto na Biblioteca','ok');
+            return loadLibraryFolders().then(function(){return true});
+        })
+        .catch(function(e){toast(e.message||'Não deu para mover','err');return false});
+}
+function chooseLibraryFolder(root){
+    libraryFolderDialog('Guardar "'+root+'" em qual pasta?',function(body,dialog){
+        function option(label,id,iconName){
+            var b=document.createElement('button');b.type='button';b.className='folder-option';
+            var icon=document.createElement('span');icon.className='material-symbols-outlined';icon.style.fontSize='18px';icon.textContent=iconName;
+            var text=document.createElement('span');text.className='flex-1';text.textContent=label;
+            b.append(icon,text);
+            b.onclick=function(){assignLibraryFolder(root,id).then(function(ok){if(ok)dialog.close()})};
+            body.append(b);
+        }
+        option('Sem pasta (fica em Todas)',null,'folder_off');
+        libraryFolders.folders.forEach(function(f){option(f.name,f.id,'folder')});
+        var row=document.createElement('div');row.className='flex gap-2 mt-4';
+        var input=document.createElement('input');input.className='group-input flex-1';input.placeholder='Nova pasta...';input.maxLength=60;
+        var create=document.createElement('button');create.type='button';create.className='management-dialog-accept';create.textContent='Criar e guardar';
+        create.onclick=function(){
+            fetch('/api/library/folders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:input.value})})
+                .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
+                .then(function(res){
+                    if(!res.ok)throw new Error(res.d.error||'Não deu para criar');
+                    return assignLibraryFolder(root,res.d.id).then(function(){dialog.close()});
+                })
+                .catch(function(e){toast(e.message||'Não deu para criar','err')});
+        };
+        input.onkeydown=function(e){if(e.key==='Enter')create.click()};
+        row.append(input,create);body.append(row);
+    });
+}
+function newLibraryFolder(){
+    libraryFolderDialog('Nova pasta',function(body,dialog){
+        var input=document.createElement('input');input.className='group-input w-full';input.maxLength=60;input.placeholder='Ex.: NK, Módulos 2024, Curso de composição';
+        var save=document.createElement('button');save.type='button';save.className='management-dialog-accept mt-4';save.textContent='Criar pasta';
+        save.onclick=function(){
+            fetch('/api/library/folders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:input.value})})
+                .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
+                .then(function(res){
+                    if(!res.ok)throw new Error(res.d.error||'Não deu para criar');
+                    toast('Pasta "'+res.d.name+'" criada','ok');dialog.close();return loadLibraryFolders();
+                })
+                .catch(function(e){toast(e.message||'Não deu para criar','err')});
+        };
+        input.onkeydown=function(e){if(e.key==='Enter')save.click()};
+        body.append(input,save);setTimeout(function(){input.focus()},30);
+    });
+}
+loadLibraryFolders();
+
+// ── DIAGNÓSTICO: placa, modelos, disco e fila num só lugar ──
+function openDiagnostics(){
+    var dialog=document.createElement('dialog');dialog.className='management-dialog';
+    var title=document.createElement('h2');title.textContent='Diagnóstico do LuminaDub';
+    var body=document.createElement('div');body.className='diag-body';
+    body.innerHTML='<p>Verificando a placa, os modelos e o disco...</p>';
+    var actions=document.createElement('div');actions.className='management-dialog-actions';
+    var copy=document.createElement('button');copy.type='button';copy.className='management-dialog-cancel';copy.textContent='Copiar';copy.disabled=true;
+    var close=document.createElement('button');close.type='button';close.className='management-dialog-cancel';close.textContent='Fechar';close.onclick=function(){dialog.close()};
+    actions.append(copy,close);dialog.append(title,body,actions);
+    dialog.addEventListener('close',function(){dialog.remove()},{once:true});
+    document.body.append(dialog);dialog.showModal();
+    fetch('/api/diagnostics').then(function(r){return r.json()}).then(function(data){
+        var ICON={ok:['check_circle','#7FE0B5'],warn:['error','#FFCF6B'],error:['cancel','#FF6B6B']};
+        body.innerHTML='';
+        (data.checks||[]).forEach(function(c){
+            var ic=ICON[c.status]||ICON.warn;
+            var row=document.createElement('div');row.className='diag-row';
+            row.innerHTML='<span class="material-symbols-outlined" style="font-size:18px;color:'+ic[1]+';font-variation-settings:\'FILL\' 1">'+ic[0]+'</span><div><b></b><small></small></div>';
+            row.querySelector('b').textContent=c.label;
+            row.querySelector('small').textContent=c.detail;
+            body.append(row);
+        });
+        copy.disabled=false;
+        copy.onclick=function(){
+            var text='LuminaDub - diagnóstico\n'+(data.checks||[]).map(function(c){return '['+c.status+'] '+c.label+': '+c.detail}).join('\n');
+            navigator.clipboard.writeText(text).then(function(){toast('Diagnóstico copiado','ok')},function(){toast('Não deu para copiar','err')});
+        };
+    }).catch(function(e){body.innerHTML='<p class="text-error">Não foi possível rodar o diagnóstico: '+esc(e.message||e)+'</p>'});
+}
+document.getElementById('diagnosticsBtn').onclick=openDiagnostics;
 
 // ── CHUNKED UPLOAD ──
 async function uploadInChunks(file, fileIdx, totalFiles, signal, toLibrary){

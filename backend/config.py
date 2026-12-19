@@ -292,7 +292,10 @@ PROFILES: dict[str, dict] = {
         # liga (worker.warmup_models), então não precisa.
         "QWEN_PRELOAD": False,
         "QWEN_PARALLEL": 1,
-        "PIPELINE_OVERLAP": False,
+        # Enquanto a voz do vídeo atual é gerada, o próximo já extrai, separa,
+        # transcreve e traduz. O worker só começa se houver VRAM livre
+        # suficiente (worker._start_prefetch), então numa 3060 é oportunista.
+        "PIPELINE_OVERLAP": True,
     },
     # 16-24GB (RTX 4080/4090/3090, A5000, L4). Whisper + Demucs + Opus-MT +
     # Qwen cabem juntos, então nada é descarregado entre etapas (sem recarregar
