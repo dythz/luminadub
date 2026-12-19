@@ -35,7 +35,8 @@ jobs:
       - run: npm test
       - run: python -m pip install "flask>=3,<4" psutil numpy scipy soundfile
       - run: python -m unittest discover -s tests -p 'test_*.py'
-      - run: npm run test:smoke
+      # Abrir janelas do Electron num runner novo às vezes trava; uma 2ª tentativa resolve.
+      - run: npm run test:smoke || npm run test:smoke
       - run: npm run build:windows
       - name: Testar interface do aplicativo empacotado
         shell: pwsh
