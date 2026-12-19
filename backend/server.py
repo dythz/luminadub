@@ -7,6 +7,7 @@ import json
 import logging
 import multiprocessing as mp
 import os
+import re
 import time
 import uuid
 from pathlib import Path
@@ -1128,6 +1129,35 @@ def diagnostics():
     return jsonify(run_diagnostics(CONFIG, queue_state, origin))
 
 
+_LAST_TIME = re.compile(r"(\d{1,2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[,.](\d{3})")
+_duration_cache: dict[str, tuple] = {}
+
+
+def _lesson_seconds(project_dir: Path) -> float | None:
+    """Duração aproximada da aula pelo fim da última legenda (não abre o vídeo)."""
+    for name in ("output/pt.srt", "output/en.srt", "work/pt.srt", "work/en.srt"):
+        path = project_dir / name
+        try:
+            stamp = path.stat().st_mtime
+        except OSError:
+            continue
+        cached = _duration_cache.get(str(path))
+        if cached and cached[0] == stamp:
+            return cached[1]
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        spans = _LAST_TIME.findall(text)
+        seconds = None
+        if spans:
+            h, m, s = spans[-1][4:7]
+            seconds = int(h) * 3600 + int(m) * 60 + int(s)
+        _duration_cache[str(path)] = (stamp, seconds)
+        return seconds
+    return None
+
+
 @app.route("/api/downloads")
 def list_downloads():
     """List every finished dubbed video across all projects, newest first."""
@@ -1151,6 +1181,7 @@ def list_downloads():
                         "rel_path": _project_meta(project_dir.name).get("rel_path", ""),
                         "size_mb": round(stat.st_size / 1024 / 1024, 1),
                         "modified": stat.st_mtime,
+                        "duration": _lesson_seconds(project_dir),
                         "url": url,
                         "download_url": url + "?download=1",
                     })

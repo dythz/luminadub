@@ -20,7 +20,7 @@ async function smokeInterface(window,backend,setOrigin){
     await window.loadURL(origin);
     const result=await window.webContents.executeJavaScript(`(async function(){
       if(getComputedStyle(document.getElementById('playerSection')).display!=='none')throw new Error('O player fechado cobre a interface.');
-      allDownloads=[{project_id:'smoke',filename:'Aula_dublado_pt.mp4',rel_path:'Curso de teste/Módulo/Aula.mp4',size_mb:1,modified:Date.now()/1000,url:'/api/file/smoke/output/aula.mp4',download_url:'/api/file/smoke/output/aula.mp4?download=1'}];
+      allDownloads=[{project_id:'smoke',filename:'Aula_dublado_pt.mp4',rel_path:'Curso de teste/Módulo/Aula.mp4',size_mb:1,modified:Date.now()/1000,duration:125,url:'/api/file/smoke/output/aula.mp4',download_url:'/api/file/smoke/output/aula.mp4?download=1'}];
       lastJobs=[{id:1,project_id:'smoke',session_id:'smoke-session',filename:'Aula.mp4',rel_path:'Curso de teste/Módulo/Aula.mp4',status:'queued',progress:0}];
       lastDownloadsKey='';drawDownloads();lastQueueKey='';applyQueuePause({paused:false,active_paused:false});drawQueue();
       const names=Array.from(document.querySelectorAll('button')).map(button=>button.textContent.trim());
@@ -50,6 +50,13 @@ async function smokeInterface(window,backend,setOrigin){
       if(!tool||!tool.querySelector('input'))throw new Error('Diálogo de nova pasta não abriu.');await closeTool(tool);
       chooseLibraryFolder('Curso de teste');tool=document.querySelector('dialog.folder-dialog');
       if(!tool||!tool.textContent.includes('Sem pasta'))throw new Error('Diálogo de mover curso não abriu.');await closeTool(tool);
+      // Duração por curso e reordenação manual.
+      allDownloads.push({project_id:'smoke2',filename:'Outra_dublado_pt.mp4',rel_path:'Segundo curso/Modulo/B.mp4',size_mb:1,modified:Date.now()/1000,duration:3725,url:'#',download_url:'#'});
+      lastDownloadsKey='';drawDownloads();
+      if(!document.querySelector('.course-card')?.textContent.includes('2min'))throw new Error('Duração do curso não apareceu.');
+      if(!Array.from(document.querySelectorAll('.course-card')).some(card=>card.textContent.includes('1h 02min')))throw new Error('Duração longa não apareceu.');
+      reorderLibrary('Curso de teste','Segundo curso',true);
+      if((loadPrefs().libOrder||[])[0]!=='Segundo curso')throw new Error('Ordem manual não foi salva.');
       libraryFolders={folders:[],courses:{}};activeLibraryFolder='';drawLibraryFolders();
       window.confirm=function(){throw new Error('Confirmação nativa inesperada.');};
       for(const action of [()=>removeLibraryFolder('Curso de teste'),()=>deleteDownload(allDownloads[0]),()=>cancelJobs(lastJobs,null,true)]){

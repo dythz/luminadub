@@ -59,8 +59,10 @@ input,textarea,select,[contenteditable="true"]{-webkit-user-select:text;user-sel
 @keyframes folder-drop{0%,100%{transform:scale(1.03);box-shadow:0 0 0 0 rgba(95,212,232,.35)}50%{transform:scale(1.08);box-shadow:0 0 0 7px rgba(95,212,232,0)}}
 .folder-chip.drop-done{animation:folder-pop .55s ease}
 @keyframes folder-pop{0%{transform:scale(.92)}45%{transform:scale(1.12)}100%{transform:scale(1)}}
-.course-card{transition:transform .18s ease,opacity .18s ease}
+.course-card{transition:transform .18s ease,opacity .18s ease,box-shadow .15s ease}
 .course-card.dragging{opacity:.35;transform:scale(.96)}
+.course-card.drop-before{box-shadow:-4px 0 0 0 #5FD4E8}
+.course-card.drop-after{box-shadow:4px 0 0 0 #5FD4E8}
 /* Imagem que acompanha o mouse: opaca, com sombra e inclinação (a padrão é translúcida). */
 .drag-ghost{position:fixed;top:-1000px;left:-1000px;z-index:-1;pointer-events:none;opacity:1!important;transform:rotate(2deg) scale(1.02);box-shadow:0 22px 50px rgba(0,0,0,.65);border:1px solid rgba(127,182,255,.45);border-radius:18px;overflow:hidden;background:#111317}
 @media (prefers-reduced-motion: reduce){.folder-chip.drop-on,.folder-chip.drop-done{animation:none}}
@@ -745,6 +747,7 @@ Iniciar dublagem
 <svg class="fi sm"><use href="#fi-sort"/></svg>
 <select id="downloadsSort" aria-label="Ordenar a Biblioteca">
 <option value="name">Nome</option>
+<option value="manual">Manual</option>
 <option value="recent">Recentes</option>
 <option value="progress">Progresso</option>
 <option value="size">Tamanho</option>
@@ -1230,6 +1233,7 @@ function setSidebarTab(tab){showView(tab==='downloads'?'library':'queue')}
 document.querySelectorAll('.seg-btn').forEach(function(b){b.addEventListener('click',function(){showView(b.dataset.view)})});
 window.addEventListener('resize',moveSegInd);
 function fmtSize(mb){return mb>=1024?(mb/1024).toFixed(1)+' GB':mb.toFixed(1)+' MB'}
+function fmtDuration(seconds){if(!seconds||seconds<1)return '';var h=Math.floor(seconds/3600),m=Math.round((seconds%3600)/60);if(m===60){h++;m=0}return h?(h+'h'+(m?' '+String(m).padStart(2,'0')+'min':'')):(m+'min')}
 function fmtDate(ts){
     var d=new Date(ts*1000),now=new Date();
     var sameDay=d.toDateString()===now.toDateString();
@@ -1662,6 +1666,7 @@ function folderDownloadCard(root,vids,searching){
     vids=vids.slice().sort(function(a,b){return natCmp(a.rel_path,b.rel_path)});
     var open=searching||!!dlOpen[root];
     var mb=vids.reduce(function(a,v){return a+v.size_mb},0);
+    var totalSec=vids.reduce(function(a,v){return a+(v.duration||0)},0);
     var mods={},modOrder=[];
     vids.forEach(function(v){var m=splitRel(v.rel_path).module;if(!mods[m]){mods[m]=[];modOrder.push(m)}mods[m].push(v)});
     var resume=vids.filter(function(v){return savedPos(v.project_id)>5}).pop()||vids[0];
@@ -1670,10 +1675,25 @@ function folderDownloadCard(root,vids,searching){
     var div=document.createElement('div');
     div.className='queue-item course-card';
     // Arraste o cartão do curso para uma pasta na barra de cima.
-    div.draggable=true;
+    div.draggable=true;div.dataset.course=root;
+    // Soltar em cima de outro cartão muda a ordem (metade esquerda = antes).
+    div.addEventListener('dragover',function(e){
+        if(!draggingRoot||draggingRoot===root)return;
+        e.preventDefault();e.dataTransfer.dropEffect='move';
+        var rect=div.getBoundingClientRect(),after=e.clientX>rect.left+rect.width/2;
+        div.classList.toggle('drop-before',!after);div.classList.toggle('drop-after',after);
+    });
+    div.addEventListener('dragleave',function(e){if(!div.contains(e.relatedTarget))div.classList.remove('drop-before','drop-after')});
+    div.addEventListener('drop',function(e){
+        if(!draggingRoot||draggingRoot===root)return;
+        e.preventDefault();e.stopPropagation();
+        var rect=div.getBoundingClientRect(),after=e.clientX>rect.left+rect.width/2;
+        div.classList.remove('drop-before','drop-after');
+        reorderLibrary(draggingRoot,root,after);
+    });
     div.addEventListener('dragstart',function(e){
         e.dataTransfer.setData('text/plain',root);e.dataTransfer.effectAllowed='move';
-        div.classList.add('dragging');
+        div.classList.add('dragging');draggingRoot=root;
         // O drag image padrão é translúcido; usa uma cópia opaca do cartão.
         try{
             var ghost=div.cloneNode(true);
@@ -1684,12 +1704,12 @@ function folderDownloadCard(root,vids,searching){
             setTimeout(function(){ghost.remove()},0);
         }catch(err){}
     });
-    div.addEventListener('dragend',function(){div.classList.remove('dragging')});
+    div.addEventListener('dragend',function(){div.classList.remove('dragging');draggingRoot=''});
     var coverPid=vids[Math.floor(vids.length/3)].project_id;
     div.innerHTML='<div class="course-cover" style="--c1:'+col.c1+';--c2:'+col.c2+';--cx:'+col.cx+'"><img class="cover-frame" alt="" loading="lazy" decoding="async" src="/api/thumb/'+encodeURIComponent(coverPid)+'" onload="this.classList.add(&quot;loaded&quot;)" onerror="this.remove()"><span class="course-initials"></span><span class="pill">'+vids.length+' aula'+(vids.length!==1?'s':'')+'</span></div>'+
         '<div class="p-4">'+
         '<p class="card-title !text-[15px]" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden" title="'+esc(root)+'">'+esc(root)+'</p>'+
-        '<p class="card-sub">'+(modOrder.filter(Boolean).length||1)+' módulo'+((modOrder.filter(Boolean).length||1)!==1?'s':'')+' · '+fmtSize(mb)+'</p>'+
+        '<p class="card-sub">'+(modOrder.filter(Boolean).length||1)+' módulo'+((modOrder.filter(Boolean).length||1)!==1?'s':'')+' · '+fmtSize(mb)+(totalSec?' · '+fmtDuration(totalSec):'')+'</p>'+
         '<div class="flex items-center gap-2 mt-4">'+
             '<button data-f="resume" class="glaze-cta flex-1 min-w-0 h-10 text-[13px] font-semibold flex items-center justify-center gap-1.5"><span class="material-symbols-outlined" style="font-size:18px;font-variation-settings:\'FILL\' 1">play_arrow</span><span class="truncate">'+(started?'Continuar':'Começar')+'</span></button>'+
             '<button data-f="zip" class="glaze h-10 w-10 grid place-items-center" title="Baixar o curso (.zip)"><span class="material-symbols-outlined" style="font-size:18px">folder_zip</span></button>'+
@@ -1707,7 +1727,8 @@ function folderDownloadCard(root,vids,searching){
             if(m){
                 var h=document.createElement('div');h.className='mod-label';
                 h.innerHTML='<span></span><button class="icon-btn !w-7 !h-7" title="Baixar este módulo (.zip)"><span class="material-symbols-outlined" style="font-size:16px">download</span></button>';
-                h.firstChild.textContent=m;h.firstChild.title=m;
+                var modSec=mods[m].reduce(function(a,v){return a+(v.duration||0)},0);
+                h.firstChild.textContent=m+(modSec?' · '+fmtDuration(modSec):'');h.firstChild.title=m;
                 h.querySelector('button').onclick=function(){zipLink(root+' - '+m.split(' / ').pop(),mods[m])};
                 body.appendChild(h);
             }
@@ -1795,6 +1816,10 @@ function drawDownloads(){
     }
     roots.sort(function(a,b){
         if(!librarySort||librarySort==='name')return natCmp(a,b);
+        if(librarySort==='manual'){
+            var order=libraryOrder();
+            return order.indexOf(a)-order.indexOf(b);
+        }
         var A=rootStats(groups[a]),B=rootStats(groups[b]);
         if(librarySort==='size')return B.size-A.size;
         if(librarySort==='progress')return B.progress-A.progress;
@@ -1978,6 +2003,28 @@ function editLibraryFolder(folder){
                 .catch(function(e){save.disabled=false;toast(e.message||'Não deu para salvar','err')});
         },folder.name,folder.color);
     });
+}
+// Arrastar um curso sobre outro troca a ordem (a ordenação vira "Manual").
+var draggingRoot='';
+function libraryOrder(){
+    var all=[],seen={};
+    allDownloads.forEach(function(v){var r=v.rel_path?splitRel(v.rel_path).root:'';if(r&&!seen[r]){seen[r]=1;all.push(r)}});
+    var saved=(loadPrefs().libOrder||[]).filter(function(r){return seen[r]});
+    all.forEach(function(r){if(saved.indexOf(r)<0)saved.push(r)});
+    return saved;
+}
+function reorderLibrary(fromRoot,toRoot,after){
+    if(!fromRoot||!toRoot||fromRoot===toRoot)return;
+    var order=libraryOrder(),from=order.indexOf(fromRoot);
+    if(from<0)return;
+    order.splice(from,1);
+    var to=order.indexOf(toRoot);
+    if(to<0)return;
+    order.splice(after?to+1:to,0,fromRoot);
+    savePref('libOrder',order);
+    librarySort='manual';savePref('libSort',librarySort);
+    var sel=document.getElementById('downloadsSort');if(sel)sel.value='manual';
+    lastDownloadsKey='';drawDownloads();
 }
 var downloadsSort=document.getElementById('downloadsSort');
 if(downloadsSort){
