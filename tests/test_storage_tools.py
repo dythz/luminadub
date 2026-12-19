@@ -12,14 +12,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
 import storage_tools  # noqa: E402
 
 
-def make_project(root, name, completed=True, source=None, input_bytes=100, work=()):
+def make_project(root, name, completed=True, source=None, input_bytes=100, work=(), library=False):
     project = root / name
     (project / "input").mkdir(parents=True)
     (project / "input" / "aula.mp4").write_bytes(b"v" * input_bytes)
     (project / "state.json").write_text(json.dumps({
         "completed_stages": ["extract", "merge"] if completed else ["extract"],
     }), encoding="utf-8")
-    (project / "meta.json").write_text(json.dumps({"source": source} if source else {}), encoding="utf-8")
+    meta = {}
+    if source:
+        meta["source"] = source
+    if library:
+        meta["library"] = True
+    (project / "meta.json").write_text(json.dumps(meta), encoding="utf-8")
     for rel, size in work:
         path = project / "work" / rel
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -81,8 +86,10 @@ class StorageTools(unittest.TestCase):
         (errored / "state.json").write_text(json.dumps({"error": "falhou"}), encoding="utf-8")
         recent = make_project(self.root, "recente", completed=False, source=str(self.original))
         (recent / "cancelled.json").write_text("{}", encoding="utf-8")
+        library = make_project(self.root, "naBiblioteca", completed=False, source=str(self.original), library=True)
+        (library / "cancelled.json").write_text("{}", encoding="utf-8")
         past = time.time() - 30 * 86400
-        for name in ("antigo", "unico", "erro"):
+        for name in ("antigo", "unico", "erro", "naBiblioteca"):
             os.utime(self.root / name, (past, past))
 
         names = {i["project"] for i in storage_tools.archive_candidates(self.root, set())}
@@ -92,6 +99,7 @@ class StorageTools(unittest.TestCase):
         self.assertFalse((self.root / "antigo").exists())
         self.assertTrue((self.root / "unico" / "input" / "aula.mp4").exists())
         self.assertTrue((self.root / "recente").exists())
+        self.assertTrue((self.root / "naBiblioteca").exists())  # está na Biblioteca
 
     def test_auto_clean_only_when_the_disk_is_low(self):
         self.assertIsNone(storage_tools.auto_clean(self.root, set(), min_free_gb=0))

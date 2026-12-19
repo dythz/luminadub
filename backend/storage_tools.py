@@ -133,12 +133,14 @@ def archive_candidates(root, busy, days: int = ARCHIVE_DAYS):
             continue
         if (project / "output").is_dir() and any((project / "output").iterdir()):
             continue
+        try:
+            meta = json.loads((project / "meta.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            meta = {}
+        if meta.get("library"):
+            continue  # aparece na Biblioteca ("Só assistir"): nunca arquiva
         inputs = [p for p in (project / "input").rglob("*") if p.is_file()] if (project / "input").is_dir() else []
         if inputs:
-            try:
-                meta = json.loads((project / "meta.json").read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                meta = {}
             source = meta.get("source")
             if not isinstance(source, str) or not Path(source).is_file():
                 continue  # o vídeo enviado é a única cópia: fica
