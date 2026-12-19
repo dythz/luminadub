@@ -11,7 +11,7 @@
 tailwind.config={darkMode:"class",theme:{extend:{colors:{"background":"#08090B","surface-dim":"#08090B","surface-container-lowest":"#050607","surface-container-low":"#0D0F12","surface-container":"#111317","surface-container-high":"#181B20","surface-container-highest":"#20242A","surface-bright":"#262B32","on-surface":"#F2F5F7","on-surface-variant":"#9BA3AB","outline":"#6B7279","outline-variant":"#2B3038","primary":"#3D8BFF","primary-dim":"#5FD4E8","primary-fixed":"#7FB6FF","on-primary-fixed":"#FFFFFF","tertiary":"#7FE0B5","tertiary-dim":"#5FD4E8","secondary":"#7FE0B5","secondary-dim":"#5BC79A","secondary-container":"#123A2C","error":"#FF6B6B","error-container":"#4A1214","on-error-container":"#FFB4B0"},fontFamily:{headline:["Geist","system-ui","sans-serif"],body:["Geist","system-ui","sans-serif"],label:["Geist","system-ui","sans-serif"]}}}}
 </script>
 <style>
-:root{--ease-out:cubic-bezier(0.23,1,0.32,1);--ease-in-out:cubic-bezier(0.77,0,0.175,1);--ease-drawer:cubic-bezier(0.32,0.72,0,1);--aurora:linear-gradient(90deg,#7FB6FF 0%,#5FD4E8 45%,#7FE0B5 100%)}
+:root{--ease-out:cubic-bezier(0.23,1,0.32,1);--ease-in-out:cubic-bezier(0.77,0,0.175,1);--ease-drawer:cubic-bezier(0.32,0.72,0,1);--aurora:linear-gradient(90deg,#7FB6FF 0%,#5FD4E8 45%,#7FE0B5 100%);color-scheme:dark}
 .material-symbols-outlined{font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24}
 body{font-family:'Geist',system-ui,sans-serif;letter-spacing:-.005em;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 /* App, não site: nada de selecionar texto sem querer ao clicar/arrastar. Campos de digitação continuam normais. */
@@ -38,11 +38,23 @@ input,textarea,select,[contenteditable="true"]{-webkit-user-select:text;user-sel
 .folder-choice .fi{color:var(--fc,#9BA3AB)}
 .folder-choice small{margin-left:auto;color:#9BA3AB;font-size:11.5px}
 .folder-choice .go{margin-left:2px;color:#6B7279}
-.color-dots{display:flex;gap:8px;margin-top:10px}
-.color-dot{width:22px;height:22px;border-radius:999px;border:2px solid transparent;cursor:pointer}
+.color-dots{display:flex;gap:9px;margin-top:12px}
+.color-dot{width:24px;height:24px;border-radius:999px;border:2px solid transparent;cursor:pointer;display:grid;place-items:center;color:#08090B;font-family:'Material Symbols Outlined';font-size:15px;transition:transform .15s ease}
+.color-dot:hover{transform:scale(1.12)}
 .color-dot.on{border-color:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.4)}
+.color-dot.on::after{content:'check'}
+.folder-preview{display:flex;align-items:center;gap:10px;margin-top:16px;padding:12px 14px;border-radius:14px;border:1px dashed rgba(255,255,255,.14);background:rgba(255,255,255,.02);min-height:56px}
+.folder-preview .folder-chip{pointer-events:none}
+.folder-preview-hint{font-size:11.5px;color:#9BA3AB}
+.folder-dialog .group-input:focus-visible{outline:none}
+.folder-dialog .glaze-cta{width:100%;justify-content:center;margin-top:16px;height:44px;font-size:13px;font-weight:600}
+.folder-form-note{font-size:11.5px;color:#9BA3AB;margin-top:14px;line-height:1.5}
 .sort-field{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 14px;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);color:#9BA3AB}
 .sort-field select{background:transparent;border:0;outline:none;color:#F2F5F7;font-size:12.5px;cursor:pointer}
+.sort-field select:focus-visible,.search-field input:focus-visible{outline:none}
+.sort-field select option{background:#0D0F12;color:#F2F5F7}
+.folder-chip.drop-on{border-color:#5FD4E8;background:rgba(95,212,232,.18);transform:scale(1.04)}
+.course-card.dragging{opacity:.45}
 .folder-dialog{width:min(520px,calc(100vw - 32px))}
 .folder-dialog-head{display:flex;align-items:center;gap:11px;margin-bottom:14px}
 .folder-dialog-head .tile{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:rgba(127,182,255,.12);color:#7FB6FF;flex-shrink:0}
@@ -1647,6 +1659,10 @@ function folderDownloadCard(root,vids,searching){
     var col=courseColors(root);
     var div=document.createElement('div');
     div.className='queue-item course-card';
+    // Arraste o cartão do curso para uma pasta na barra de cima.
+    div.draggable=true;
+    div.addEventListener('dragstart',function(e){e.dataTransfer.setData('text/plain',root);e.dataTransfer.effectAllowed='move';div.classList.add('dragging')});
+    div.addEventListener('dragend',function(){div.classList.remove('dragging')});
     var coverPid=vids[Math.floor(vids.length/3)].project_id;
     div.innerHTML='<div class="course-cover" style="--c1:'+col.c1+';--c2:'+col.c2+';--cx:'+col.cx+'"><img class="cover-frame" alt="" loading="lazy" decoding="async" src="/api/thumb/'+encodeURIComponent(coverPid)+'" onload="this.classList.add(&quot;loaded&quot;)" onerror="this.remove()"><span class="course-initials"></span><span class="pill">'+vids.length+' aula'+(vids.length!==1?'s':'')+'</span></div>'+
         '<div class="p-4">'+
@@ -1787,17 +1803,25 @@ function folderSummary(){
 }
 function drawLibraryFolders(){
     var box=document.getElementById('libraryFolders');if(!box)return;
-    if(!libraryFolders.folders.length&&!activeLibraryFolder){box.innerHTML='';return}
+    var hasFolders=libraryFolders.folders.length>0;
     box.innerHTML='<div class="folder-bar">'+
-        '<button type="button" class="folder-chip'+(!activeLibraryFolder?' on':'')+'" data-folder="">'+folderIcon(null,'fi-folder','sm')+'Todas</button>'+
+        (hasFolders||activeLibraryFolder?'<button type="button" class="folder-chip'+(!activeLibraryFolder?' on':'')+'" data-folder="">'+folderIcon(null,'fi-folder','sm')+'Todas</button>':'')+
         libraryFolders.folders.map(function(f){
-            return '<button type="button" class="folder-chip'+(activeLibraryFolder===f.id?' on':'')+'" data-folder="'+esc(f.id)+'" style="--fc:'+esc(f.color||'#9BA3AB')+'">'+folderIcon(f.color,'fi-folder','sm')+esc(f.name)+'<small>'+folderCount(f.id)+'</small></button>';
+            return '<button type="button" class="folder-chip'+(activeLibraryFolder===f.id?' on':'')+'" data-folder="'+esc(f.id)+'" style="--fc:'+esc(f.color||'#9BA3AB')+'" title="Arraste um curso para cá">'+folderIcon(f.color,'fi-folder','sm')+esc(f.name)+'<small>'+folderCount(f.id)+'</small></button>';
         }).join('')+
         '<button type="button" class="folder-chip new" id="folderNew">'+folderIcon(null,'fi-folder-plus','sm')+'Nova pasta</button>'+
         (activeLibraryFolder?'<span class="folder-actions"><button type="button" id="folderEdit" title="Renomear ou mudar a cor">'+folderIcon(null,'fi-pencil','sm')+'</button><button type="button" id="folderDelete" title="Excluir esta pasta (os cursos continuam)">'+folderIcon(null,'fi-trash','sm')+'</button></span>':'')+
         '</div>'+folderSummary();
+    // Clicar filtra; soltar um curso em cima guarda na pasta (soltar em "Todas" tira).
     box.querySelectorAll('[data-folder]').forEach(function(b){
         b.onclick=function(){activeLibraryFolder=b.getAttribute('data-folder')||'';savePref('libFolder',activeLibraryFolder);drawLibraryFolders();lastDownloadsKey='';drawDownloads()};
+        b.addEventListener('dragover',function(e){e.preventDefault();e.dataTransfer.dropEffect='move';b.classList.add('drop-on')});
+        b.addEventListener('dragleave',function(){b.classList.remove('drop-on')});
+        b.addEventListener('drop',function(e){
+            e.preventDefault();b.classList.remove('drop-on');
+            var root=e.dataTransfer.getData('text/plain');if(!root)return;
+            assignLibraryFolder(root,b.getAttribute('data-folder')||'');
+        });
     });
     document.getElementById('folderNew').onclick=newLibraryFolder;
     var edit=document.getElementById('folderEdit');
@@ -1846,15 +1870,24 @@ function createLibraryFolder(name,color){
         })
         .catch(function(e){toast(e.message||'Não deu para criar','err');return null});
 }
-function folderForm(body,label,onSubmit){
+function folderForm(body,label,onSubmit,initialName,initialColor){
     var input=document.createElement('input');input.className='group-input w-full mt-4';input.maxLength=60;
-    input.placeholder='Nova pasta (ex.: NK, Módulos 2024)';
-    var chosen=[FOLDER_COLORS[0]];
-    var picker=colorPicker(chosen[0],function(c){chosen[0]=c});
-    var button=document.createElement('button');button.type='button';button.className='management-dialog-accept mt-4';button.textContent=label;
+    input.placeholder='Nome da pasta (ex.: NK, Módulos 2024)';input.value=initialName||'';
+    var chosen=[initialColor||FOLDER_COLORS[0]];
+    // Prévia do chip da pasta com a cor escolhida.
+    var preview=document.createElement('div');preview.className='folder-preview';
+    var chip=document.createElement('span');chip.className='folder-chip on';
+    chip.innerHTML=folderIcon(chosen[0],'fi-folder','sm');
+    var previewName=document.createElement('span');previewName.textContent=input.value.trim()||'Nova pasta';
+    chip.append(previewName);preview.append(chip);
+    var picker=colorPicker(chosen[0],function(c){chosen[0]=c;chip.querySelector('svg').style.setProperty('--fc',c)});
+    var button=document.createElement('button');button.type='button';button.className='glaze-cta';
+    button.innerHTML=folderIcon(null,'fi-folder-plus','sm')+'<span></span>';
+    button.querySelector('span').textContent=label;
     button.onclick=function(){onSubmit(input.value.trim(),chosen[0],button)};
+    input.oninput=function(){previewName.textContent=input.value.trim()||'Nova pasta'};
     input.onkeydown=function(e){if(e.key==='Enter')button.click()};
-    body.append(input,picker,button);
+    body.append(input,preview,picker,button);
     setTimeout(function(){input.focus()},40);
 }
 function assignLibraryFolder(root,folderId){
@@ -1880,13 +1913,11 @@ function chooseLibraryFolder(root){
         }
         choice('Sem pasta (fica em Todas)',null,'#6B7279');
         libraryFolders.folders.forEach(function(f){choice(f.name,f.id,f.color)});
-        folderForm(body,'Criar e guardar',function(name,color,button){
-            button.disabled=true;
-            createLibraryFolder(name,color).then(function(folder){
-                if(!folder){button.disabled=false;return}
-                return assignLibraryFolder(root,folder.id).then(function(){dialog.close()});
-            });
-        });
+        if(!libraryFolders.folders.length){
+            var hint=document.createElement('p');hint.className='folder-form-note';
+            hint.textContent='Nenhuma pasta ainda: crie uma na barra da Biblioteca e arraste o curso para ela.';
+            body.append(hint);
+        }
     });
 }
 function newLibraryFolder(){
@@ -1903,22 +1934,16 @@ function newLibraryFolder(){
 function editLibraryFolder(folder){
     if(!folder)return;
     libraryFolderDialog('Editar pasta','fi-pencil',function(body,dialog){
-        var input=document.createElement('input');input.className='group-input w-full';input.maxLength=60;input.value=folder.name;
-        var chosen=[folder.color||FOLDER_COLORS[0]];
-        var picker=colorPicker(chosen[0],function(c){chosen[0]=c});
-        var save=document.createElement('button');save.type='button';save.className='management-dialog-accept mt-4';save.textContent='Salvar';
-        save.onclick=function(){
+        folderForm(body,'Salvar pasta',function(name,color,save){
             save.disabled=true;
-            fetch('/api/library/folders/'+encodeURIComponent(folder.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:input.value,color:chosen[0]})})
+            fetch('/api/library/folders/'+encodeURIComponent(folder.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,color:color})})
                 .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
                 .then(function(res){
                     if(!res.ok)throw new Error(res.d.error||'Não deu para salvar');
                     toast('Pasta atualizada','ok');dialog.close();return loadLibraryFolders();
                 })
                 .catch(function(e){save.disabled=false;toast(e.message||'Não deu para salvar','err')});
-        };
-        input.onkeydown=function(e){if(e.key==='Enter')save.click()};
-        body.append(input,picker,save);setTimeout(function(){input.focus()},40);
+        },folder.name,folder.color);
     });
 }
 var downloadsSort=document.getElementById('downloadsSort');
@@ -1926,6 +1951,13 @@ if(downloadsSort){
     downloadsSort.value=librarySort;
     downloadsSort.onchange=function(){librarySort=this.value;savePref('libSort',librarySort);lastDownloadsKey='';drawDownloads()};
 }
+// Concluir uma aula redesenha a Biblioteca inteira: mantém a rolagem no lugar.
+var drawDownloadsBeforeScroll=drawDownloads;
+drawDownloads=function(){
+    var view=document.getElementById('view-library'),top=view?view.scrollTop:0;
+    drawDownloadsBeforeScroll.apply(this,arguments);
+    if(view)view.scrollTop=top;
+};
 loadLibraryFolders();
 // ── DIAGNÓSTICO: placa, modelos, disco e fila num só lugar ──
 function openDiagnostics(){

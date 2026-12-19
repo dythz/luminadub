@@ -33,6 +33,11 @@ function setLessonComplete(pid, completed) {
 function renderCurriculum() {
     var aside = document.getElementById('courseCurriculum');
     if (!aside) return;
+    // Marcar uma aula concluída redesenha a lista inteira: sem guardar a rolagem,
+    // ela voltava para o topo do nada.
+    var oldList = aside.querySelector('.curriculum-list');
+    var keepList = oldList ? oldList.scrollTop : 0;
+    var keepAside = aside.scrollTop;
     var selected = playlist[playlistIdx], root = selected && selected.rel_path ? splitRel(selected.rel_path).root : 'Minha biblioteca';
     var done = playlist.filter(function(v){return lessonComplete(v.project_id)}).length;
     var percent = playlist.length ? Math.round(done/playlist.length*100) : 0;
@@ -63,6 +68,8 @@ function renderCurriculum() {
         row.append(check,play);list.append(row);
     });
     aside.append(list);
+    list.scrollTop = keepList;
+    aside.scrollTop = keepAside;
     var current=document.getElementById('completeLesson');
     current.textContent=lessonComplete(currentPid)?'✓ Aula concluída':'Marcar como concluída';
     current.setAttribute('aria-pressed',String(lessonComplete(currentPid)));

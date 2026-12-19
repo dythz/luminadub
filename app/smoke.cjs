@@ -44,6 +44,7 @@ async function smokeInterface(window,backend,setOrigin){
       if(!chip)throw new Error('Chip da pasta não apareceu.');
       chip.click();
       if(!document.getElementById('libraryFolders').textContent.includes('NK'))throw new Error('Filtro da pasta não foi aplicado.');
+      if(!document.querySelector('.course-card')?.draggable)throw new Error('Cartão do curso não pode ser arrastado.');
       document.querySelector('[data-folder=""]').click();
       newLibraryFolder();tool=document.querySelector('dialog.folder-dialog');
       if(!tool||!tool.querySelector('input'))throw new Error('Diálogo de nova pasta não abriu.');await closeTool(tool);
