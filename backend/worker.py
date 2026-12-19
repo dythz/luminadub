@@ -342,6 +342,9 @@ def run(project_id: str, session_id: str, config_overrides: dict, event_queue, p
 # a CUDA OOM crash. Recycling the whole worker process periodically resets VRAM
 # to a clean state, trading one ~20s model reload every N videos for a process
 # that survives an all-night batch instead of dying partway through it.
+# Quem decide a hora é o servidor (server.JobQueue._retire_worker_if_due): só
+# recicla com a fila vazia, para não recarregar tudo no meio de um curso. Este
+# valor é o número de vídeos a partir do qual ele pode reciclar.
 MAX_JOBS_PER_WORKER = 10
 
 
@@ -514,13 +517,6 @@ def run_persistent(job_queue, event_queue, prefetch_queue=None, warmup_hold=None
                 torch.cuda.empty_cache()
         except Exception:
             pass
-
-        if jobs_done >= MAX_JOBS_PER_WORKER:
-            logger.info(
-                f"[PERSISTENT WORKER] Reached {MAX_JOBS_PER_WORKER} jobs — recycling "
-                f"worker to reset VRAM before it fragments further"
-            )
-            break
 
     # multiprocessing.Queue flushes via a background feeder thread — exiting the
     # process right after put() can drop the last event(s) before they're sent.

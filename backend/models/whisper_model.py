@@ -7,6 +7,7 @@ import re
 from config import Config
 from gpu_manager import GPUManager
 from models import model_cache
+from models.weight_prefetch import prefetch_weights
 
 logger = logging.getLogger("dubbing")
 
@@ -53,6 +54,8 @@ class WhisperModelWrapper:
             self.model = cached
         else:
             from faster_whisper import WhisperModel
+            # HD: leitura sequencial antes dos acessos espalhados do carregamento.
+            prefetch_weights(self.config.MODEL_CACHE_DIR / "whisper", suffixes=(".bin",), label="WHISPER")
             self.model = WhisperModel(
                 self.config.WHISPER_MODEL,
                 device=self.config.WHISPER_DEVICE,

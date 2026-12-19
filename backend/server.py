@@ -380,30 +380,28 @@ class JobQueue(RestSupport, CancellationSupport, PauseSupport):
             self._jobs_sent_to_worker = 0
             logger.info(f"[WORKER] Persistent worker started, PID {self._worker_process.pid}")
 
-    def _retire_worker_if_due(self):
-        """After sending the same job count worker.py itself recycles at, block
-        until that worker process has actually fully exited before returning.
+    # Depois de muitos vídeos a VRAM pode estar fragmentada e vale reciclar o
+    # worker. Mas reciclar no meio de um curso recarrega todos os modelos (num
+    # HD, minutos): normalmente espera a fila esvaziar. Este limite duro evita
+    # ficar para sempre com um processo que só cresce.
+    HARD_MAX_JOBS_PER_WORKER = 40
 
-        Without this, the moment a job's "done" event arrives, the queue thread
-        advances to the next job and calls _ensure_worker_alive() essentially
-        immediately — but a process that just returned from run_persistent()
-        can still report is_alive()==True for a brief window while the OS
-        tears it down. _ensure_worker_alive() would then wrongly conclude the
-        recycling worker is still good to use, hand it the next job, and that
-        job would sit in _job_input_queue forever — the old worker's loop has
-        already exited and will never read it — while the job's own _execute()
-        eventually times out waiting and reports a false "GPU crashed" error."""
+    def _retire_worker_if_due(self):
+        """Recicla o worker depois de muitos vídeos, de preferência com a fila
+        vazia. Segura o lock da fila durante a troca para nenhum job novo ser
+        entregue ao processo que está saindo."""
         import worker as _worker_module
-        with self._worker_lock:
-            if self._jobs_sent_to_worker < _worker_module.MAX_JOBS_PER_WORKER:
+        if self._jobs_sent_to_worker < _worker_module.MAX_JOBS_PER_WORKER:
+            return
+        with self._lock:
+            busy = bool(self._queue) or bool(self._active and not self._active.get("result"))
+            if busy and self._jobs_sent_to_worker < self.HARD_MAX_JOBS_PER_WORKER:
                 return
-            if self._worker_process is not None:
-                self._worker_process.join(timeout=30)
-                if self._worker_process.is_alive():
-                    logger.warning("[WORKER] Recycling worker didn't exit within 30s, forcing it")
-                    self._worker_process.kill()
-                    self._worker_process.join(timeout=5)
-            self._jobs_sent_to_worker = 0
+            logger.info("[WORKER] Reciclando o worker para limpar a VRAM")
+            try:
+                self._stop_cancelled_worker()
+            except Exception:
+                logger.exception("[WORKER] Não foi possível reciclar o worker")
 
     def _hint_next_job(self):
         """Tell the worker which video comes next (caller holds self._lock)."""
@@ -1704,6 +1702,11 @@ if _IS_MAIN_PROCESS:
     # A placa só é usada depois da escolha na tela de abertura ("Dublar" liga o
     # aquecimento pelo /api/warmup; "Só assistir" deixa a placa em descanso).
     job_queue.hold_for_choice(45)
+    # Vai aquecendo enquanto a pessoa lê a escolha: se ela escolher "Assistir",
+    # set_resting descarrega o worker em seguida, então o desperdício é pequeno
+    # e quem escolhe "Dublar" já encontra parte do caminho pronta.
+    if not job_queue.resting:
+        Thread(target=job_queue._ensure_worker_alive, daemon=True).start()
     try:
         from studio import recover_commits
         recover_commits(CONFIG.PROJECTS_DIR)

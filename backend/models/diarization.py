@@ -291,8 +291,14 @@ def detect_speakers(audio_path: Path, words: list[dict], cues, config,
             members = [seg for seg, lab in zip(kept, labels) if int(lab) == label]
             cue_count = sum(1 for cue_label in by_cue.values() if cue_label == label)
             seconds = sum(s["end"] - s["start"] for s in members)
-            # Clipe de referência: o trecho mais longo que ainda caiba inteiro.
-            candidates = sorted(members, key=lambda s: -(min(s["end"] - s["start"], config.SPEAKER_REF_MAX)))
+            # Clipe de referência: longo, mas com palavras de confiança alta.
+            def _score(seg):
+                probs = [w.get("probability", 0.5) for w in seg.get("words", [])]
+                confidence = sum(probs) / len(probs) if probs else 0.5
+                length = min(seg["end"] - seg["start"], config.SPEAKER_REF_MAX)
+                return length * (0.5 + 0.5 * confidence)
+
+            candidates = sorted(members, key=_score, reverse=True)
             reference = ""
             if candidates:
                 seg = candidates[0]

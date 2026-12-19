@@ -77,6 +77,33 @@ def _qwen_reference(project_dir, config, progress):
     return str(ref_path), text, True
 
 
+def _enhance_voices(voices, work_dir):
+    """Limpa o clipe de cada pessoa antes de clonar, quando ele está ruidoso.
+
+    O narrador já passa por isso em _qwen_reference; os convidados precisam do
+    mesmo cuidado, senão o Qwen clona o ruído junto com a voz."""
+    from models.audio_enhance import ReferenceAudioEnhancer, _estimate_snr_db, MIN_SNR_DB_TO_SKIP_ENHANCE
+    enhancer = None
+    clean = {}
+    for speaker, ref in voices.items():
+        path = Path(ref)
+        try:
+            if not path.exists() or _estimate_snr_db(path) >= MIN_SNR_DB_TO_SKIP_ENHANCE:
+                clean[speaker] = ref
+                continue
+            if enhancer is None:
+                enhancer = ReferenceAudioEnhancer()
+            target = work_dir / "speaker_refs" / f"{speaker}_clean.wav"
+            clean[speaker] = str(enhancer.enhance(path, target))
+            logger.info(f"[SYNTHESIZE] Voz de {speaker} limpa para a clonagem")
+        except Exception as e:
+            logger.warning(f"[SYNTHESIZE] Limpeza da voz {speaker} falhou ({e}); usando o clipe cru")
+            clean[speaker] = ref
+    if enhancer is not None:
+        enhancer.unload()
+    return clean
+
+
 def _synthesize_qwen(project_dir, config, cues, segments_dir, progress):
     from models.diarization import load_speaker_voices
     from models.tts_qwen import QwenTTSWrapper
@@ -87,6 +114,7 @@ def _synthesize_qwen(project_dir, config, cues, segments_dir, progress):
     voices, speaker_of = load_speaker_voices(project_dir / "work")
     if voices:
         logger.info(f"[SYNTHESIZE] {len(voices)} vozes detectadas no vídeo: {', '.join(sorted(voices))}")
+        voices = _enhance_voices(voices, project_dir / "work")
 
     if progress:
         progress(0.05, desc="Loading Qwen3-TTS...")

@@ -11,7 +11,7 @@
   <a href="https://github.com/dythz/luminadub/releases">Baixar para Windows</a>
 </p>
 
-Dublagem do inglês para português do Brasil com a voz do narrador. Aplicativo Windows com fila, biblioteca de cursos, player e legendas.
+Dublagem do inglês para português do Brasil com a voz de quem narra - e uma voz própria para cada pessoa que fala, quando há mais de uma. Aplicativo Windows com fila, biblioteca de cursos, player e legendas.
 
 - [Site oficial](https://dythz.github.io/luminadub/)
 - [Downloads](https://github.com/dythz/luminadub/releases)
@@ -23,6 +23,8 @@ Dublagem do inglês para português do Brasil com a voz do narrador. Aplicativo 
 O instalador prepara Python 3.11, PyTorch CUDA, FFmpeg e o modelo de voz. Escolha a pasta do ambiente em qualquer disco local. Python, modelos, caches e vídeos ficam nela; apenas pequenas preferências ficam no perfil do Windows.
 
 Windows 10/11 x64, NVIDIA com 6 GB de VRAM ou mais (12 GB recomendada) e pelo menos 15 GB livres para começar.
+
+Prefira um **SSD** para a pasta do ambiente: num HD, abrir o aplicativo e carregar os modelos leva bem mais tempo (o LuminaDub lê os pesos em sequência para amenizar, mas o disco é o limite). No Windows, uma exclusão do **Windows Defender** para essa pasta também ajuda na abertura.
 
 O LuminaDub olha a placa e ajusta tudo sozinho:
 

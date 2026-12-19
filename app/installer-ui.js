@@ -68,6 +68,7 @@ function showSystem(system) {
   const warnings = [];
   if (!system.gpu) warnings.push('Sem placa NVIDIA, o processamento funciona na CPU, mas pode ser bem lento.');
   if (system.freeGb !== null && system.freeGb < 15) warnings.push('Escolha um disco com pelo menos 15 GB livres.');
+  if (system.diskType === 'HDD') warnings.push('Este disco é um HD: abrir o app e carregar os modelos fica bem mais lento. Se puder, escolha um SSD.');
   if (system.platform !== 'win32' || system.arch !== 'x64') warnings.push('Esta versão precisa de Windows 64 bits.');
   $('machine-warning').textContent = warnings.join(' ');
   $('machine-warning').hidden = warnings.length === 0;

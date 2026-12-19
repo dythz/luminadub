@@ -29,6 +29,24 @@ function run(command, args, options = {}) {
   });
 }
 
+const diskTypes = new Map();
+async function diskMediaType(folder) {
+  // Só informativo (o aviso de HD): qualquer falha vira "não sei".
+  if (process.platform !== 'win32') return null;
+  const letter = path.parse(path.resolve(folder)).root.replace(/[\\/:]/g, '');
+  if (!/^[A-Za-z]$/.test(letter)) return null;
+  if (diskTypes.has(letter)) return diskTypes.get(letter);
+  let type = null;
+  try {
+    const script = `(Get-Partition -DriveLetter ${letter} | Get-Disk | Get-PhysicalDisk).MediaType`;
+    const output = await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {timeout:15000});
+    const value = output.trim().toLowerCase();
+    type = value.includes('ssd') ? 'SSD' : value.includes('hdd') ? 'HDD' : null;
+  } catch { /* disco de rede, USB ou PowerShell indisponível */ }
+  diskTypes.set(letter, type);
+  return type;
+}
+
 async function inspectSystem(root) {
   let gpu = null;
   try {
@@ -42,7 +60,8 @@ async function inspectSystem(root) {
   while (!fs.existsSync(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
   let freeGb = null;
   try { const disk = fs.statfsSync(probe); freeGb = Number((disk.bavail * disk.bsize / 1024 ** 3).toFixed(1)); } catch { /* explain unknown instead of blocking a valid destination */ }
-  return {platform:process.platform, arch:process.arch, gpu, freeGb};
+  const diskType = await diskMediaType(probe);
+  return {platform:process.platform, arch:process.arch, gpu, freeGb, diskType};
 }
 
 module.exports = {run, inspectSystem};

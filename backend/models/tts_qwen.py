@@ -165,31 +165,6 @@ def _model_key(config: Config, use_fast: bool, slot: int = 0) -> tuple:
     return key if slot == 0 else key + (f"slot{slot}",)
 
 
-def _prefetch_weights(model_path: str) -> None:
-    """Lê os pesos em sequência antes de carregar.
-
-    Num HD, leitura sequencial é muito mais rápida do que os acessos
-    espalhados que o carregamento faz; o arquivo fica no cache do sistema e o
-    from_pretrained seguinte roda quase todo da memória. Num SSD custa poucos
-    segundos e não atrapalha."""
-    folder = Path(model_path)
-    if not folder.is_dir():
-        return
-    files = sorted(folder.rglob("*.safetensors"))
-    if not files:
-        return
-    t0 = time.time()
-    total = 0
-    try:
-        for file in files:
-            with open(file, "rb") as fh:
-                while chunk := fh.read(32 * 1024 * 1024):
-                    total += len(chunk)
-    except OSError:
-        return
-    logger.info(f"[QWEN] {total / 1024**3:.1f} GB de pesos lidos em sequência em {time.time() - t0:.1f}s")
-
-
 def _build_model(config: Config, use_fast: bool):
     from transformers.utils import logging as hf_logging
     # qwen_tts logs "<x>_config is None" on every load and every batch, and
@@ -199,7 +174,8 @@ def _build_model(config: Config, use_fast: bool):
     from config import qwen_torch_dtype
     dtype = qwen_torch_dtype(config) if config.DEVICE != "cpu" else torch.float32
     logger.info(f"[QWEN] Loading {config.QWEN_TTS_MODEL} ({'CUDA graphs' if use_fast else 'transformers'}, {str(dtype).replace('torch.', '')})...")
-    _prefetch_weights(config.QWEN_TTS_MODEL)
+    from models.weight_prefetch import prefetch_weights
+    prefetch_weights(config.QWEN_TTS_MODEL, label="QWEN")
     if use_fast:
         # Same weights, decode loop replayed as CUDA graphs: ~2x the
         # throughput of batched transformers generation on a 3060, less VRAM.
