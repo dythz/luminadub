@@ -17,13 +17,36 @@ body{font-family:'Geist',system-ui,sans-serif;letter-spacing:-.005em;-webkit-fon
 /* App, não site: nada de selecionar texto sem querer ao clicar/arrastar. Campos de digitação continuam normais. */
 body{-webkit-user-select:none;user-select:none}
 input,textarea,select,[contenteditable="true"]{-webkit-user-select:text;user-select:text}
+/* Ícones flat (traço) */
+.fi{width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:inline-block;vertical-align:middle}
+.fi.sm{width:15px;height:15px}.fi.lg{width:22px;height:22px}
 /* Pastas da Biblioteca */
-.folder-chip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:999px;font-size:12.5px;color:#9BA3AB;background:rgba(17,19,23,.72);border:1px solid rgba(127,182,255,.12);transition:color .15s ease,border-color .15s ease,background .15s ease;cursor:pointer}
+.folder-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.folder-chip{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 14px;border-radius:999px;font-size:12.5px;color:#9BA3AB;background:rgba(17,19,23,.72);border:1px solid rgba(127,182,255,.12);transition:color .15s ease,border-color .15s ease,background .15s ease;cursor:pointer}
+.folder-chip .fi{color:var(--fc,#9BA3AB)}
 .folder-chip:hover{color:#F2F5F7;border-color:rgba(127,182,255,.3)}
 .folder-chip.on{color:#fff;background:linear-gradient(90deg,rgba(61,139,255,.32),rgba(95,212,232,.22));border-color:rgba(95,212,232,.45)}
+.folder-chip.on .fi{color:#fff}
 .folder-chip small{opacity:.6;font-variant-numeric:tabular-nums}
-.folder-option{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px;padding:11px 13px;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:rgba(255,255,255,.03);color:#e6edf5;font-size:13.5px;text-align:left;cursor:pointer}
-.folder-option:hover{border-color:rgba(127,182,255,.4);background:rgba(127,182,255,.08)}
+.folder-chip.new{border-style:dashed}
+.folder-actions{display:inline-flex;gap:4px;margin-left:2px}
+.folder-actions button{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#9BA3AB;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);cursor:pointer}
+.folder-actions button:hover{color:#F2F5F7;border-color:rgba(127,182,255,.35)}
+.folder-summary{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:#9BA3AB}
+.folder-choice{display:flex;align-items:center;gap:11px;width:100%;margin-top:8px;padding:12px 14px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:rgba(255,255,255,.03);color:#e6edf5;font-size:13.5px;text-align:left;cursor:pointer}
+.folder-choice:hover{border-color:rgba(127,182,255,.4);background:rgba(127,182,255,.08)}
+.folder-choice .fi{color:var(--fc,#9BA3AB)}
+.folder-choice small{margin-left:auto;color:#9BA3AB;font-size:11.5px}
+.folder-choice .go{margin-left:2px;color:#6B7279}
+.color-dots{display:flex;gap:8px;margin-top:10px}
+.color-dot{width:22px;height:22px;border-radius:999px;border:2px solid transparent;cursor:pointer}
+.color-dot.on{border-color:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.4)}
+.sort-field{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 14px;border-radius:999px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);color:#9BA3AB}
+.sort-field select{background:transparent;border:0;outline:none;color:#F2F5F7;font-size:12.5px;cursor:pointer}
+.folder-dialog{width:min(520px,calc(100vw - 32px))}
+.folder-dialog-head{display:flex;align-items:center;gap:11px;margin-bottom:14px}
+.folder-dialog-head .tile{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:rgba(127,182,255,.12);color:#7FB6FF;flex-shrink:0}
+.folder-dialog-head h2{margin:0}
 /* Diagnóstico */
 .diag-body{max-height:min(55vh,440px);overflow:auto}
 .diag-row{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid rgba(255,255,255,.06)}
@@ -481,6 +504,22 @@ body{background-image:none!important}
 </style>
 </head>
 <body class="bg-background text-on-surface h-screen overflow-hidden flex flex-col">
+<!-- Ícones flat (traço arredondado) usados na Biblioteca e nas pastas -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="fi-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="fi-folder-plus" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v6M9 14h6"/></symbol>
+<symbol id="fi-folder-move" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 14h7m0 0-2.5-2.5M17 14l-2.5 2.5"/></symbol>
+<symbol id="fi-pencil" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+<symbol id="fi-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+<symbol id="fi-sort" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></symbol>
+<symbol id="fi-voice" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></symbol>
+<symbol id="fi-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+<symbol id="fi-check" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></symbol>
+<symbol id="fi-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></symbol>
+<symbol id="fi-chip" viewBox="0 0 24 24"><path d="M7 7h10v10H7zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+<symbol id="fi-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="fi-arrow-left" viewBox="0 0 24 24"><path d="M20 12H4m0 0 6-6m-6 6 6 6"/></symbol>
+</svg>
 <div id="introSplash" role="status" aria-live="polite" aria-label="Carregando LuminaDub">
 <div class="relative flex flex-col items-center w-[min(400px,88vw)]">
 <div class="wave" id="introWave" aria-hidden="true"></div>
@@ -675,10 +714,19 @@ Iniciar dublagem
 <p class="eyebrow">Seus cursos</p>
 <h2 class="view-title">Biblioteca</h2>
 </div>
-<div class="flex flex-col sm:flex-row gap-2 md:w-[520px]">
+<div class="flex flex-col sm:flex-row gap-2 md:w-[680px]">
 <label class="search-field flex-1">
 <span class="material-symbols-outlined" style="font-size:17px">search</span>
 <input id="downloadsSearch" aria-label="Buscar aula" type="text" placeholder="Buscar aula..." class="flex-1 bg-transparent text-[13px] outline-none placeholder:text-on-surface-variant/60"/>
+</label>
+<label class="sort-field" title="Ordenar a Biblioteca">
+<svg class="fi sm"><use href="#fi-sort"/></svg>
+<select id="downloadsSort" aria-label="Ordenar a Biblioteca">
+<option value="name">Nome</option>
+<option value="recent">Recentes</option>
+<option value="progress">Progresso</option>
+<option value="size">Tamanho</option>
+</select>
 </label>
 <button id="downloadAllBtn" onclick="downloadAll()" class="glaze h-11 px-5 rounded-full text-[13px] font-medium flex items-center justify-center gap-1.5 whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"><span class="material-symbols-outlined" style="font-size:17px">download</span><span id="downloadAllLabel">Baixar todos</span></button>
 </div>
@@ -1607,7 +1655,7 @@ function folderDownloadCard(root,vids,searching){
         '<div class="flex items-center gap-2 mt-4">'+
             '<button data-f="resume" class="glaze-cta flex-1 min-w-0 h-10 text-[13px] font-semibold flex items-center justify-center gap-1.5"><span class="material-symbols-outlined" style="font-size:18px;font-variation-settings:\'FILL\' 1">play_arrow</span><span class="truncate">'+(started?'Continuar':'Começar')+'</span></button>'+
             '<button data-f="zip" class="glaze h-10 w-10 grid place-items-center" title="Baixar o curso (.zip)"><span class="material-symbols-outlined" style="font-size:18px">folder_zip</span></button>'+
-            '<button data-f="move" class="glaze h-10 w-10 grid place-items-center" title="Guardar em uma pasta da Biblioteca"><span class="material-symbols-outlined" style="font-size:18px">drive_file_move</span></button>'+
+            '<button data-f="move" class="glaze h-10 w-10 grid place-items-center" title="Guardar em uma pasta da Biblioteca"><svg class="fi"><use href="#fi-folder-move"/></svg></button>'+
             '<button data-f="toggle" class="glaze h-10 w-10 grid place-items-center" title="'+(open?'Esconder as aulas':'Ver as aulas')+'" aria-expanded="'+open+'"><span class="material-symbols-outlined" style="font-size:20px">'+(open?'expand_less':'expand_more')+'</span></button>'+
         '</div></div>';
     div.querySelector('.course-initials').textContent=courseInitials(root);
@@ -1685,7 +1733,7 @@ function drawDownloads(){
     var q=document.getElementById('downloadsSearch').value.trim().toLowerCase();
     var videos=allDownloads.filter(function(v){return !q||(v.rel_path||v.filename).toLowerCase().indexOf(q)!==-1});
     if(activeLibraryFolder)videos=videos.filter(function(v){var r=v.rel_path?splitRel(v.rel_path).root:'';return (libraryFolders.courses[r]||'')===activeLibraryFolder});
-    var key=q+'|'+activeLibraryFolder+'|'+JSON.stringify([videos.map(function(v){return [v.project_id,v.modified]}),dlOpen]);
+    var key=q+'|'+activeLibraryFolder+'|'+librarySort+'|'+JSON.stringify([videos.map(function(v){return [v.project_id,v.modified]}),dlOpen]);
     if(key===lastDownloadsKey)return;
     lastDownloadsKey=key;
     var list=document.getElementById('downloadsList');
@@ -1702,12 +1750,28 @@ function drawDownloads(){
         if(root){if(!groups[root]){groups[root]=[];roots.push(root)}groups[root].push(v)}else loose.push(v);
     });
     drawLibraryGroup(groups,!!q);
-    roots.sort(natCmp).forEach(function(r){list.appendChild(folderDownloadCard(r,groups[r],!!q))});
+    function rootStats(list){
+        var size=0,recent=0,done=0,pb=window.playbackState||{};
+        list.forEach(function(v){size+=v.size_mb||0;recent=Math.max(recent,v.modified||0);if(pb[v.project_id]&&pb[v.project_id].completed)done++});
+        return {size:size,recent:recent,progress:done/Math.max(list.length,1)};
+    }
+    roots.sort(function(a,b){
+        if(!librarySort||librarySort==='name')return natCmp(a,b);
+        var A=rootStats(groups[a]),B=rootStats(groups[b]);
+        if(librarySort==='size')return B.size-A.size;
+        if(librarySort==='progress')return B.progress-A.progress;
+        return B.recent-A.recent;
+    }).forEach(function(r){list.appendChild(folderDownloadCard(r,groups[r],!!q))});
     loose.forEach(function(v){list.appendChild(downloadCard(v))});
 }
 
 // ── PASTAS DA BIBLIOTECA: agrupar cursos (não move nem apaga vídeos) ──
-var libraryFolders={folders:[],courses:{}},activeLibraryFolder=loadPrefs().libFolder||'';
+var FOLDER_COLORS=['#7FB6FF','#5FD4E8','#7FE0B5','#FFCF6B','#FF9F7F','#C9A7FF'];
+var libraryFolders={folders:[],courses:{}},activeLibraryFolder=loadPrefs().libFolder||'',librarySort=loadPrefs().libSort||'name';
+function folderOf(root){return libraryFolders.courses[root]||''}
+function folderById(id){return libraryFolders.folders.filter(function(f){return f.id===id})[0]||null}
+function folderCount(id){return Object.keys(libraryFolders.courses).filter(function(c){return libraryFolders.courses[c]===id}).length}
+function folderIcon(color,id,cls){return '<svg class="fi '+(cls||'')+'" style="--fc:'+(color||'#9BA3AB')+'"><use href="#'+(id||'fi-folder')+'"/></svg>'}
 function loadLibraryFolders(){
     return fetch('/api/library/folders').then(function(r){return r.json()}).then(function(d){
         libraryFolders={folders:d.folders||[],courses:d.courses||{}};
@@ -1715,44 +1779,83 @@ function loadLibraryFolders(){
         drawLibraryFolders();lastDownloadsKey='';drawDownloads();
     }).catch(function(){});
 }
-function folderCount(id){return Object.keys(libraryFolders.courses).filter(function(c){return libraryFolders.courses[c]===id}).length}
+function folderSummary(){
+    var folder=folderById(activeLibraryFolder);if(!folder)return '';
+    var roots=Object.keys(libraryFolders.courses).filter(function(c){return libraryFolders.courses[c]===folder.id});
+    var total=0;allDownloads.forEach(function(v){var r=v.rel_path?splitRel(v.rel_path).root:'';if(roots.indexOf(r)>=0)total+=v.size_mb});
+    return '<div class="folder-summary">'+folderIcon(folder.color,'fi-folder','sm')+'<span>'+esc(folder.name)+' · '+roots.length+' curso'+(roots.length!==1?'s':'')+' · '+fmtSize(total)+'</span></div>';
+}
 function drawLibraryFolders(){
     var box=document.getElementById('libraryFolders');if(!box)return;
     if(!libraryFolders.folders.length&&!activeLibraryFolder){box.innerHTML='';return}
-    box.innerHTML='<div class="flex flex-wrap items-center gap-2">'+
-        '<button type="button" class="folder-chip'+(!activeLibraryFolder?' on':'')+'" data-folder="">Todas</button>'+
+    box.innerHTML='<div class="folder-bar">'+
+        '<button type="button" class="folder-chip'+(!activeLibraryFolder?' on':'')+'" data-folder="">'+folderIcon(null,'fi-folder','sm')+'Todas</button>'+
         libraryFolders.folders.map(function(f){
-            return '<button type="button" class="folder-chip'+(activeLibraryFolder===f.id?' on':'')+'" data-folder="'+esc(f.id)+'"><span class="material-symbols-outlined" style="font-size:16px">folder</span>'+esc(f.name)+'<small>'+folderCount(f.id)+'</small></button>';
+            return '<button type="button" class="folder-chip'+(activeLibraryFolder===f.id?' on':'')+'" data-folder="'+esc(f.id)+'" style="--fc:'+esc(f.color||'#9BA3AB')+'">'+folderIcon(f.color,'fi-folder','sm')+esc(f.name)+'<small>'+folderCount(f.id)+'</small></button>';
         }).join('')+
-        '<button type="button" class="folder-chip" id="folderNew"><span class="material-symbols-outlined" style="font-size:16px">create_new_folder</span>Nova pasta</button>'+
-        (activeLibraryFolder?'<button type="button" class="folder-chip" id="folderDelete" title="Excluir esta pasta (os cursos continuam)"><span class="material-symbols-outlined" style="font-size:16px">delete</span>Excluir pasta</button>':'')+
-        '</div>';
+        '<button type="button" class="folder-chip new" id="folderNew">'+folderIcon(null,'fi-folder-plus','sm')+'Nova pasta</button>'+
+        (activeLibraryFolder?'<span class="folder-actions"><button type="button" id="folderEdit" title="Renomear ou mudar a cor">'+folderIcon(null,'fi-pencil','sm')+'</button><button type="button" id="folderDelete" title="Excluir esta pasta (os cursos continuam)">'+folderIcon(null,'fi-trash','sm')+'</button></span>':'')+
+        '</div>'+folderSummary();
     box.querySelectorAll('[data-folder]').forEach(function(b){
         b.onclick=function(){activeLibraryFolder=b.getAttribute('data-folder')||'';savePref('libFolder',activeLibraryFolder);drawLibraryFolders();lastDownloadsKey='';drawDownloads()};
     });
     document.getElementById('folderNew').onclick=newLibraryFolder;
+    var edit=document.getElementById('folderEdit');
+    if(edit)edit.onclick=function(){editLibraryFolder(folderById(activeLibraryFolder))};
     var del=document.getElementById('folderDelete');
-    if(del)del.onclick=function(){
-        var folder=libraryFolders.folders.filter(function(f){return f.id===activeLibraryFolder})[0];
-        confirmManagement({kind:'delete',title:'Excluir a pasta?',description:'"'+folder.name+'" sai da Biblioteca.',detail:'Os cursos continuam na Biblioteca, só ficam sem pasta.',accept:'Excluir pasta'}).then(function(yes){
-            if(!yes)return;
-            fetch('/api/library/folders/'+encodeURIComponent(activeLibraryFolder),{method:'DELETE'}).then(function(r){return r.json()}).then(function(d){
-                if(d.error)throw new Error(d.error);
-                activeLibraryFolder='';savePref('libFolder','');toast('Pasta excluída','ok');loadLibraryFolders();
-            }).catch(function(e){toast(e.message||'Não deu para excluir','err')});
-        });
-    };
+    if(del)del.onclick=deleteLibraryFolder;
 }
-function libraryFolderDialog(title,build){
-    var dialog=document.createElement('dialog');dialog.className='management-dialog';
-    var heading=document.createElement('h2');heading.textContent=title;
-    var body=document.createElement('div');body.className='mt-1';
+function deleteLibraryFolder(){
+    var folder=folderById(activeLibraryFolder);if(!folder)return;
+    confirmManagement({kind:'delete',title:'Excluir a pasta?',description:'"'+folder.name+'" sai da Biblioteca.',detail:'Os cursos continuam na Biblioteca, só ficam sem pasta.',accept:'Excluir pasta'}).then(function(yes){
+        if(!yes)return;
+        fetch('/api/library/folders/'+encodeURIComponent(folder.id),{method:'DELETE'}).then(function(r){return r.json()}).then(function(d){
+            if(d.error)throw new Error(d.error);
+            activeLibraryFolder='';savePref('libFolder','');toast('Pasta excluída','ok');loadLibraryFolders();
+        }).catch(function(e){toast(e.message||'Não deu para excluir','err')});
+    });
+}
+function libraryFolderDialog(title,iconId,build){
+    var dialog=document.createElement('dialog');dialog.className='management-dialog folder-dialog';
+    var head=document.createElement('div');head.className='folder-dialog-head';
+    head.innerHTML='<span class="tile">'+folderIcon(null,iconId||'fi-folder','lg')+'</span><h2></h2>';
+    head.querySelector('h2').textContent=title;
+    var body=document.createElement('div');
     var actions=document.createElement('div');actions.className='management-dialog-actions';
     var close=document.createElement('button');close.type='button';close.className='management-dialog-cancel';close.textContent='Fechar';close.onclick=function(){dialog.close()};
-    actions.append(close);build(body,dialog);dialog.append(heading,body,actions);
+    actions.append(close);build(body,dialog);dialog.append(head,body,actions);
     dialog.addEventListener('close',function(){dialog.remove()},{once:true});
     document.body.append(dialog);dialog.showModal();
     return dialog;
+}
+function colorPicker(selected,onPick){
+    var box=document.createElement('div');box.className='color-dots';
+    FOLDER_COLORS.forEach(function(color){
+        var b=document.createElement('button');b.type='button';b.className='color-dot'+(selected===color?' on':'');b.style.background=color;b.title=color;b.setAttribute('aria-label','Cor '+color);
+        b.onclick=function(){box.querySelectorAll('.color-dot').forEach(function(x){x.classList.remove('on')});b.classList.add('on');onPick(color)};
+        box.append(b);
+    });
+    return box;
+}
+function createLibraryFolder(name,color){
+    return fetch('/api/library/folders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,color:color})})
+        .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
+        .then(function(res){
+            if(!res.ok)throw new Error(res.d.error||'Não deu para criar');
+            return loadLibraryFolders().then(function(){return res.d});
+        })
+        .catch(function(e){toast(e.message||'Não deu para criar','err');return null});
+}
+function folderForm(body,label,onSubmit){
+    var input=document.createElement('input');input.className='group-input w-full mt-4';input.maxLength=60;
+    input.placeholder='Nova pasta (ex.: NK, Módulos 2024)';
+    var chosen=[FOLDER_COLORS[0]];
+    var picker=colorPicker(chosen[0],function(c){chosen[0]=c});
+    var button=document.createElement('button');button.type='button';button.className='management-dialog-accept mt-4';button.textContent=label;
+    button.onclick=function(){onSubmit(input.value.trim(),chosen[0],button)};
+    input.onkeydown=function(e){if(e.key==='Enter')button.click()};
+    body.append(input,picker,button);
+    setTimeout(function(){input.focus()},40);
 }
 function assignLibraryFolder(root,folderId){
     return fetch('/api/library/folders/assign',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({course:root,folder:folderId})})
@@ -1765,52 +1868,65 @@ function assignLibraryFolder(root,folderId){
         .catch(function(e){toast(e.message||'Não deu para mover','err');return false});
 }
 function chooseLibraryFolder(root){
-    libraryFolderDialog('Guardar "'+root+'" em qual pasta?',function(body,dialog){
-        function option(label,id,iconName){
-            var b=document.createElement('button');b.type='button';b.className='folder-option';
-            var icon=document.createElement('span');icon.className='material-symbols-outlined';icon.style.fontSize='18px';icon.textContent=iconName;
-            var text=document.createElement('span');text.className='flex-1';text.textContent=label;
-            b.append(icon,text);
+    libraryFolderDialog('Guardar "'+root+'"','fi-folder-move',function(body,dialog){
+        function choice(label,id,color){
+            var b=document.createElement('button');b.type='button';b.className='folder-choice';b.style.setProperty('--fc',color||'#6B7279');
+            b.innerHTML=folderIcon(color,'fi-folder')+'<span class="flex-1 truncate"></span><small></small><svg class="fi sm go"><use href="#fi-chevron"/></svg>';
+            b.querySelector('span').textContent=label;
+            var count=folderCount(id);
+            b.querySelector('small').textContent=id?count+' curso'+(count!==1?'s':''):'';
             b.onclick=function(){assignLibraryFolder(root,id).then(function(ok){if(ok)dialog.close()})};
             body.append(b);
         }
-        option('Sem pasta (fica em Todas)',null,'folder_off');
-        libraryFolders.folders.forEach(function(f){option(f.name,f.id,'folder')});
-        var row=document.createElement('div');row.className='flex gap-2 mt-4';
-        var input=document.createElement('input');input.className='group-input flex-1';input.placeholder='Nova pasta...';input.maxLength=60;
-        var create=document.createElement('button');create.type='button';create.className='management-dialog-accept';create.textContent='Criar e guardar';
-        create.onclick=function(){
-            fetch('/api/library/folders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:input.value})})
-                .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
-                .then(function(res){
-                    if(!res.ok)throw new Error(res.d.error||'Não deu para criar');
-                    return assignLibraryFolder(root,res.d.id).then(function(){dialog.close()});
-                })
-                .catch(function(e){toast(e.message||'Não deu para criar','err')});
-        };
-        input.onkeydown=function(e){if(e.key==='Enter')create.click()};
-        row.append(input,create);body.append(row);
+        choice('Sem pasta (fica em Todas)',null,'#6B7279');
+        libraryFolders.folders.forEach(function(f){choice(f.name,f.id,f.color)});
+        folderForm(body,'Criar e guardar',function(name,color,button){
+            button.disabled=true;
+            createLibraryFolder(name,color).then(function(folder){
+                if(!folder){button.disabled=false;return}
+                return assignLibraryFolder(root,folder.id).then(function(){dialog.close()});
+            });
+        });
     });
 }
 function newLibraryFolder(){
-    libraryFolderDialog('Nova pasta',function(body,dialog){
-        var input=document.createElement('input');input.className='group-input w-full';input.maxLength=60;input.placeholder='Ex.: NK, Módulos 2024, Curso de composição';
-        var save=document.createElement('button');save.type='button';save.className='management-dialog-accept mt-4';save.textContent='Criar pasta';
-        save.onclick=function(){
-            fetch('/api/library/folders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:input.value})})
-                .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
-                .then(function(res){
-                    if(!res.ok)throw new Error(res.d.error||'Não deu para criar');
-                    toast('Pasta "'+res.d.name+'" criada','ok');dialog.close();return loadLibraryFolders();
-                })
-                .catch(function(e){toast(e.message||'Não deu para criar','err')});
-        };
-        input.onkeydown=function(e){if(e.key==='Enter')save.click()};
-        body.append(input,save);setTimeout(function(){input.focus()},30);
+    libraryFolderDialog('Nova pasta','fi-folder-plus',function(body,dialog){
+        folderForm(body,'Criar pasta',function(name,color,button){
+            button.disabled=true;
+            createLibraryFolder(name,color).then(function(folder){
+                if(!folder){button.disabled=false;return}
+                toast('Pasta "'+folder.name+'" criada','ok');dialog.close();
+            });
+        });
     });
 }
+function editLibraryFolder(folder){
+    if(!folder)return;
+    libraryFolderDialog('Editar pasta','fi-pencil',function(body,dialog){
+        var input=document.createElement('input');input.className='group-input w-full';input.maxLength=60;input.value=folder.name;
+        var chosen=[folder.color||FOLDER_COLORS[0]];
+        var picker=colorPicker(chosen[0],function(c){chosen[0]=c});
+        var save=document.createElement('button');save.type='button';save.className='management-dialog-accept mt-4';save.textContent='Salvar';
+        save.onclick=function(){
+            save.disabled=true;
+            fetch('/api/library/folders/'+encodeURIComponent(folder.id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:input.value,color:chosen[0]})})
+                .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
+                .then(function(res){
+                    if(!res.ok)throw new Error(res.d.error||'Não deu para salvar');
+                    toast('Pasta atualizada','ok');dialog.close();return loadLibraryFolders();
+                })
+                .catch(function(e){save.disabled=false;toast(e.message||'Não deu para salvar','err')});
+        };
+        input.onkeydown=function(e){if(e.key==='Enter')save.click()};
+        body.append(input,picker,save);setTimeout(function(){input.focus()},40);
+    });
+}
+var downloadsSort=document.getElementById('downloadsSort');
+if(downloadsSort){
+    downloadsSort.value=librarySort;
+    downloadsSort.onchange=function(){librarySort=this.value;savePref('libSort',librarySort);lastDownloadsKey='';drawDownloads()};
+}
 loadLibraryFolders();
-
 // ── DIAGNÓSTICO: placa, modelos, disco e fila num só lugar ──
 function openDiagnostics(){
     var dialog=document.createElement('dialog');dialog.className='management-dialog';

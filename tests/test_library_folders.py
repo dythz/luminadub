@@ -49,6 +49,16 @@ class FolderStoreTests(unittest.TestCase):
         long_name = self.store.create("x" * 200)["name"]
         self.assertEqual(len(long_name), 60)
 
+    def test_color_is_validated_and_saved(self):
+        folder = self.store.create("NK", "#7FB6FF")
+        self.assertEqual(folder["color"], "#7fb6ff")
+        self.assertEqual(self.store.update(folder["id"], color="#FFCF6B")["color"], "#ffcf6b")
+        self.assertEqual(FolderStore(self.path).state()["folders"][0]["color"], "#ffcf6b")
+        with self.assertRaises(ValueError):
+            self.store.create("X", "azul")
+        with self.assertRaises(ValueError):
+            self.store.update(folder["id"], color="red")
+
     def test_rename(self):
         folder = self.store.create("Novo")
         renamed = self.store.rename(folder["id"], "NK")

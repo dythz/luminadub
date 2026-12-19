@@ -252,7 +252,7 @@ def library_folders():
         return jsonify(LIBRARY_FOLDERS.state())
     data = request.get_json(silent=True) or {}
     try:
-        return jsonify(LIBRARY_FOLDERS.create(data.get("name")))
+        return jsonify(LIBRARY_FOLDERS.create(data.get("name"), data.get("color")))
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
 
@@ -277,7 +277,7 @@ def library_folder(folder_id):
         if request.method == "DELETE":
             return jsonify({"deleted": True, "courses": LIBRARY_FOLDERS.delete(folder_id)})
         data = request.get_json(silent=True) or {}
-        return jsonify(LIBRARY_FOLDERS.rename(folder_id, data.get("name")))
+        return jsonify(LIBRARY_FOLDERS.update(folder_id, data.get("name"), data.get("color")))
     except KeyError as error:
         return jsonify({"error": str(error).strip("'")}), 404
     except ValueError as error:

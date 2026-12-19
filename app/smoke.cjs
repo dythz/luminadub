@@ -37,6 +37,19 @@ async function smokeInterface(window,backend,setOrigin){
       await openStorage();tool=document.querySelector('.studio-dialog');
       if(!tool||!tool.textContent.includes('estimados'))throw new Error('Limpeza não mostrou a estimativa.');await closeTool(tool);
       await openPodMonitor();tool=document.querySelector('.studio-dialog');if(!tool)throw new Error('Painel RunPod não abriu.');await closeTool(tool);
+      // Pastas da Biblioteca: barra, filtro e os dois diálogos.
+      libraryFolders={folders:[{id:'abcd1234',name:'NK',color:'#7FB6FF'}],courses:{'Curso de teste':'abcd1234'}};
+      drawLibraryFolders();
+      const chip=document.querySelector('[data-folder="abcd1234"]');
+      if(!chip)throw new Error('Chip da pasta não apareceu.');
+      chip.click();
+      if(!document.getElementById('libraryFolders').textContent.includes('NK'))throw new Error('Filtro da pasta não foi aplicado.');
+      document.querySelector('[data-folder=""]').click();
+      newLibraryFolder();tool=document.querySelector('dialog.folder-dialog');
+      if(!tool||!tool.querySelector('input'))throw new Error('Diálogo de nova pasta não abriu.');await closeTool(tool);
+      chooseLibraryFolder('Curso de teste');tool=document.querySelector('dialog.folder-dialog');
+      if(!tool||!tool.textContent.includes('Sem pasta'))throw new Error('Diálogo de mover curso não abriu.');await closeTool(tool);
+      libraryFolders={folders:[],courses:{}};activeLibraryFolder='';drawLibraryFolders();
       window.confirm=function(){throw new Error('Confirmação nativa inesperada.');};
       for(const action of [()=>removeLibraryFolder('Curso de teste'),()=>deleteDownload(allDownloads[0]),()=>cancelJobs(lastJobs,null,true)]){
         const pending=action();

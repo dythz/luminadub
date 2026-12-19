@@ -33,6 +33,15 @@ def _clean_course(value) -> str:
     return _CONTROL.sub("", value).strip()[:300]
 
 
+def _clean_color(value):
+    """Cor da pasta (#rrggbb) ou vazio para a cor padrão da interface."""
+    if value in (None, ""):
+        return ""
+    if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value.strip()):
+        raise ValueError("Cor inválida")
+    return value.strip().lower()
+
+
 class FolderStore:
     """Leitura e escrita do arquivo, com um lock para pedidos simultâneos."""
 
@@ -62,25 +71,31 @@ class FolderStore:
             return {"folders": [dict(f) for f in self._data["folders"]],
                     "courses": dict(self._data["courses"])}
 
-    def create(self, name) -> dict:
+    def create(self, name, color=None) -> dict:
         name = _clean_name(name)
+        color = _clean_color(color)
         with self._lock:
             if len(self._data["folders"]) >= MAX_FOLDERS:
                 raise ValueError(f"Máximo de {MAX_FOLDERS} pastas")
-            folder = {"id": uuid.uuid4().hex[:8], "name": name, "created": int(time.time())}
+            folder = {"id": uuid.uuid4().hex[:8], "name": name, "color": color, "created": int(time.time())}
             self._data["folders"].append(folder)
             self._save()
             return dict(folder)
 
-    def rename(self, folder_id: str, name) -> dict:
-        name = _clean_name(name)
+    def update(self, folder_id: str, name=None, color=None) -> dict:
         with self._lock:
             folder = next((f for f in self._data["folders"] if f["id"] == folder_id), None)
             if folder is None:
                 raise KeyError("Pasta não encontrada")
-            folder["name"] = name
+            if name is not None:
+                folder["name"] = _clean_name(name)
+            if color is not None:
+                folder["color"] = _clean_color(color)
             self._save()
             return dict(folder)
+
+    def rename(self, folder_id: str, name) -> dict:
+        return self.update(folder_id, name=name)
 
     def delete(self, folder_id: str) -> int:
         """Apaga só a pasta: os cursos voltam para "Todas"."""
