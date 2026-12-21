@@ -250,18 +250,19 @@ def get_model(config: Config, use_fast: bool, slot: int = 0, warm: bool = True):
             model = _build_model(config, use_fast, _slot_device(config, slot))
             model_cache.put(key, model)
             logger.info(f"[QWEN] Slot {slot} weights loaded in {time.time() - t0:.1f}s")
-    if warm and use_fast and not getattr(model, "_luminadub_warm", False):
-        t0 = time.time()
-        from gpu_manager import GPUManager
-        # Outras threads (adiantamento do próximo vídeo) não podem esvaziar o
-        # cache do CUDA no meio da captura dos graphs.
-        GPUManager._capturing = True
-        try:
-            model.warmup()
-        finally:
-            GPUManager._capturing = False
-        model._luminadub_warm = True
-        logger.info(f"[QWEN] Slot {slot} warmed up in {time.time() - t0:.1f}s")
+        # A captura também fica sob o lock: o preload em segundo plano pode
+        # estar carregando outra cópia na GPU, e capturar junto derrubava o
+        # processo com "captures_underway.empty()".
+        if warm and use_fast and not getattr(model, "_luminadub_warm", False):
+            t0 = time.time()
+            from gpu_manager import GPUManager
+            GPUManager._capturing = True
+            try:
+                model.warmup()
+            finally:
+                GPUManager._capturing = False
+            model._luminadub_warm = True
+            logger.info(f"[QWEN] Slot {slot} warmed up in {time.time() - t0:.1f}s")
     return model
 
 
