@@ -247,7 +247,11 @@ def get_model(config: Config, use_fast: bool, slot: int = 0, warm: bool = True):
         model = model_cache.get(key)
         if model is None:
             t0 = time.time()
-            model = _build_model(config, use_fast, _slot_device(config, slot))
+            device = _slot_device(config, slot)
+            # Constrói já dentro da placa do slot: tensores internos criados no
+            # dispositivo padrão (cuda:0) quebravam a captura da cópia 2.
+            with torch.cuda.device(device):
+                model = _build_model(config, use_fast, device)
             model_cache.put(key, model)
             logger.info(f"[QWEN] Slot {slot} weights loaded in {time.time() - t0:.1f}s")
         # A captura também fica sob o lock: o preload em segundo plano pode
