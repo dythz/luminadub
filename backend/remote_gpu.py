@@ -288,11 +288,18 @@ class RemoteGPU:
         return "merge" in (state.get("completed_stages") or []) and bool((result.get("files") or {}).get("video"))
 
     def _download(self, url_path: str, dest: Path) -> None:
+        """Baixa em .part e continua de onde parou (Range) numa nova tentativa."""
         dest.parent.mkdir(parents=True, exist_ok=True)
         part = dest.with_name(dest.name + ".part")
-        with self._call("GET", url_path, timeout=600, stream=True) as response:
-            with open(part, "wb") as out:
-                for block in response.iter_content(1024 * 1024):
+        offset = part.stat().st_size if part.exists() else 0
+        headers = {"Range": f"bytes={offset}-"} if offset else None
+        with self._call("GET", url_path, timeout=600, stream=True, ok=(200, 206), headers=headers) as response:
+            if offset and response.status_code == 206:
+                mode = "ab"
+            else:
+                offset, mode = 0, "wb"
+            with open(part, mode) as out:
+                for block in response.iter_content(8 * 1024 * 1024):
                     out.write(block)
         part.replace(dest)
 

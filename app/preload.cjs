@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('luminadub', Object.freeze({
   openRemoteGuide:() => ipcRenderer.invoke('connection:guide'),
   checkUpdates:() => ipcRenderer.invoke('updates:check'),
   getUpdateState:() => ipcRenderer.invoke('updates:state'),
+  getAutoUpdates:() => ipcRenderer.invoke('updates:auto-get'),
+  setAutoUpdates:enabled => ipcRenderer.invoke('updates:auto-set', enabled),
   setUploadState:busy => ipcRenderer.send('uploads:state',busy===true),
   notify:data => ipcRenderer.invoke('app:notify', data),
   // Caminho do vídeo no PC, para "Só assistir" tocar o arquivo sem copiar.

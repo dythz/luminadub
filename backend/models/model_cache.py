@@ -8,28 +8,37 @@ constructed (model name, compute type, device) so switching settings between
 jobs correctly loads a new instance instead of reusing a stale one.
 """
 
+import threading
+
 _cache: dict = {}
+# O worker usa modelos em várias threads (vídeo atual + próximo adiantado):
+# sem o lock, a mesma peça podia ser carregada duas vezes na placa.
+_lock = threading.Lock()
 
 
 def get(key):
-    return _cache.get(key)
+    with _lock:
+        return _cache.get(key)
 
 
 def put(key, value):
-    _cache[key] = value
+    with _lock:
+        _cache[key] = value
     return value
 
 
 def clear() -> None:
-    _cache.clear()
+    with _lock:
+        _cache.clear()
 
 
 def keep_only(kinds: set[str]) -> list[str]:
     """Drop every cached model whose kind (key[0]) isn't in `kinds` and hand its
     VRAM back to the driver. Returns the kinds that were evicted."""
-    dropped = [k for k in _cache if k[0] not in kinds]
-    for k in dropped:
-        del _cache[k]
+    with _lock:
+        dropped = [k for k in _cache if k[0] not in kinds]
+        for k in dropped:
+            del _cache[k]
     if dropped:
         import gc
         gc.collect()

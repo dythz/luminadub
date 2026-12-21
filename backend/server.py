@@ -1902,7 +1902,9 @@ if _IS_MAIN_PROCESS:
             shutil.copy2(journal, journal.with_name(".queue-recovery-" + str(int(time.time())) + ".json"))
         job_queue.set_paused(True)
         logger.exception("Fila salva inválida; cópia preservada e recuperação pausada")
-    _resume_unfinished_projects()
+    # Em segundo plano: a varredura de centenas de projetos não pode atrasar a
+    # primeira resposta do site.
+    Thread(target=_resume_unfinished_projects, daemon=True).start()
     # Em segundo plano: se o disco estiver quase cheio, libera temporários.
     Thread(target=_auto_clean_storage, daemon=True).start()
 

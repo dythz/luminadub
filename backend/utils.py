@@ -453,40 +453,6 @@ def mux_video_with_mix(
         raise subprocess.CalledProcessError(result.returncode, "ffmpeg", result.stdout, result.stderr)
 
 
-def burn_subtitles(video_path: Path, srt_path: Path, output_path: Path) -> None:
-    """Burn SRT subtitles into video using FFmpeg subtitles filter. Only this step re-encodes video."""
-    import shutil
-    import tempfile
-
-    # FFmpeg's subtitles filter can't handle colons in paths (e.g. C:\ on Windows).
-    # Workaround: copy SRT to a temp dir, use relative path, and set cwd.
-    temp_dir = Path(tempfile.mkdtemp())
-    temp_srt = temp_dir / "s.srt"
-    shutil.copy(str(srt_path), str(temp_srt))
-
-    try:
-        result = subprocess.run([
-            "ffmpeg", "-y", "-i", str(video_path),
-            "-vf", "subtitles=s.srt",
-            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "23",
-            "-c:a", "copy",
-            "-movflags", "+faststart",
-            str(output_path),
-        ], capture_output=True, text=True, errors='replace', cwd=str(temp_dir))
-        if result.returncode != 0:
-            if output_path.exists():
-                output_path.unlink()
-            raise subprocess.CalledProcessError(result.returncode, "ffmpeg", result.stdout, result.stderr)
-    finally:
-        # Clean up temp dir
-        if temp_srt.exists():
-            temp_srt.unlink()
-        try:
-            temp_dir.rmdir()
-        except OSError:
-            pass
-
-
 def srt_to_vtt(srt_path: Path, vtt_path: Path) -> None:
     """Convert SRT subtitle file to WebVTT format."""
     import re

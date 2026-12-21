@@ -154,10 +154,11 @@ function progress(value) {
     window.setProgressBar(value.state === 'installing' ? value.percent / 100 : -1);
   }
 }
+function readAutoUpdates() { return readJson(settingsPath)?.autoUpdates !== false; }
 function remember(root) {
   activeRoot = validateRoot(root);
   // Only this small location pointer lives in the Windows profile. Runtime/data do not.
-  writeJsonAtomic(settingsPath, {root:activeRoot});
+  writeJsonAtomic(settingsPath, {...(readJson(settingsPath) || {}), root:activeRoot});
 }
 function sendUpdateState(state) {
   if(window&&!window.isDestroyed())window.webContents.send('updates:state',state);
@@ -273,8 +274,9 @@ async function start() {
   }
   else await window.loadFile(installerPath);
   if(app.isPackaged&&!process.argv.includes('--smoke-test')){
-    const first=setTimeout(()=>checkForUpdates(false),3000);first.unref();
-    const recurring=setInterval(()=>checkForUpdates(false),6*60*60*1000);recurring.unref();
+    // A pessoa pode desligar o aviso automático; o botão Atualizações continua.
+    const first=setTimeout(()=>{if(readAutoUpdates())checkForUpdates(false)},3000);first.unref();
+    const recurring=setInterval(()=>{if(readAutoUpdates())checkForUpdates(false)},6*60*60*1000);recurring.unref();
   }
 }
 
@@ -311,6 +313,13 @@ function registerIpc() {
   });
   ipcMain.on('uploads:state',(event,busy)=>{try{trustedSettings(event);uploadsInFlight=busy===true;}catch{}});
   ipcMain.handle('updates:check',event=>{trustedSettings(event);return checkForUpdates(true);});
+  ipcMain.handle('updates:auto-get',event=>{trustedConnection(event);return {enabled:readAutoUpdates()};});
+  ipcMain.handle('updates:auto-set',(event,enabled)=>{
+    trustedConnection(event);
+    if(typeof enabled!=='boolean')throw new Error('Valor inválido.');
+    writeJsonAtomic(settingsPath,{...(readJson(settingsPath) || {}),autoUpdates:enabled});
+    return {enabled};
+  });
   ipcMain.handle('updates:state',event=>{trustedSettings(event);return updateService.state;});
   ipcMain.handle('connection:settings',async event=>{trustedSettings(event);await showConnections();return {ok:true};});
   ipcMain.handle('connection:get',event=>{trustedConnection(event);const saved=readJson(connectionPath);return {url:saved?.url||'',saved:!!savedRemote()};});

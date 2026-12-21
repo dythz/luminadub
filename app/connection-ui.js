@@ -14,6 +14,13 @@ byId('remote-form').addEventListener('submit',async event=>{
   }catch(error){status(error.message,true)}
   finally{connecting=false;byId('connect-remote').disabled=false;byId('open-local').disabled=false;}
 });
+if(byId('auto-updates')&&connectionBridge?.getAutoUpdates){
+  connectionBridge.getAutoUpdates().then(value=>{byId('auto-updates').checked=value.enabled}).catch(()=>{});
+  byId('auto-updates').onchange=function(){
+    const box=byId('auto-updates');
+    connectionBridge.setAutoUpdates(box.checked).catch(()=>{box.checked=!box.checked});
+  };
+}
 byId('open-local').addEventListener('click',async()=>{
   if(!connectionBridge)return;
   const result=await connectionBridge.useLocal();if(!result.ok)status(result.error,true);

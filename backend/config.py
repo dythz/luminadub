@@ -146,8 +146,9 @@ class Config:
     SPEAKER_GAP: float = 0.5
     SPEAKER_MIN_SECONDS: float = 0.8
     SPEAKER_MAX: int = 4
-    # Tamanho do clipe usado para clonar a voz de cada pessoa.
-    SPEAKER_REF_MIN: float = 3.0
+    # Tamanho do clipe usado para clonar a voz de cada pessoa (bem curto ainda
+    # vale: melhor a voz própria de 2 s do que cair na do narrador).
+    SPEAKER_REF_MIN: float = 1.5
     SPEAKER_REF_MAX: float = 12.0
 
     # Time sync
@@ -284,9 +285,10 @@ PROFILES: dict[str, dict] = {
         "WHISPER_BEAM_SIZE": 1,
         # A 7-8B Ollama model takes ~5GB — free it before TTS loads.
         "OLLAMA_UNLOAD_AFTER": True,
-        # Demucs (~0.3GB) e Opus-MT (~1GB) são pequenos: ficam carregados entre
-        # vídeos em vez de recarregar (~30 s) a cada um. Whisper ainda sai.
-        "ALWAYS_WARM_MODELS": ["qwen3-tts", "qwen3-accent", "demucs", "translation"],
+        # Demucs (~0.3GB), Opus-MT (~1GB) e Whisper int8 (~1,5GB) cabem junto do
+        # Qwen: ficam carregados entre vídeos em vez de recarregar a cada um. Se
+        # a placa reclamar de VRAM, o pipeline libera tudo e tenta de novo.
+        "ALWAYS_WARM_MODELS": ["qwen3-tts", "qwen3-accent", "demucs", "translation", "whisper"],
         # Carregar o Qwen DURANTE o Demucs deixou os dois ~5x mais lentos aqui
         # (disco e VRAM disputados). Os modelos já carregam quando o servidor
         # liga (worker.warmup_models), então não precisa.
