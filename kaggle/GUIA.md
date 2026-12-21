@@ -4,9 +4,11 @@ O Kaggle dá GPU grátis (T4 x2 16 GB, P100 16 GB) por até 12 h por sessão e ~
 Ele não roda Docker nem expõe portas, então o caminho é instalar o servidor direto no
 notebook e abrir a porta 5000 por um túnel HTTPS (Cloudflare).
 
-> Evite perder tempo: a T4/P100 são placas antigas (sem bfloat16). Use a voz 0.6B em
-> fp32 e o perfil `rtx3060`. Para dublar cursos longos, uma 4090 alugada (Vast.ai,
-> ~US$0,3/h) termina muito mais rápido. O Kaggle serve bem para testar de graça.
+> A T4/P100 são placas antigas (sem bfloat16): use `DUB_QWEN_DTYPE=fp32`. A voz 1.7B
+> em fp32 ocupa ~9 GB por placa - com as duas T4 e uma cópia em cada, cabe nos 16 GB.
+> Se der falta de VRAM, reduza `DUB_QWEN_BATCH` (ex.: 4) ou use `DUB_PROFILE=rtx3060`.
+> Para dublar cursos longos, uma 4090 alugada (Vast.ai, ~US$0,3/h) termina muito
+> mais rápido; o Kaggle serve bem para testar de graça.
 
 ## No Kaggle
 
@@ -22,8 +24,9 @@ notebook e abrir a porta 5000 por um túnel HTTPS (Cloudflare).
 %cd /kaggle/working/luminadub
 !apt-get -qq update && apt-get -qq install -y libsndfile1 sox ffmpeg
 %env LUMINADUB_ROOT=/kaggle/working/luminadub-env
-%env DUB_PROFILE=rtx3060
-%env DUB_QWEN_MODEL=0.6B
+# Sem DUB_PROFILE: detecta a T4 (16 GB) sozinho -> perfil gpu24.
+%env DUB_QWEN_MODEL=1.7B
+# T4 é Turing: não tem bfloat16 nativo, então fp32 (mais VRAM, mas estável).
 %env DUB_QWEN_DTYPE=fp32
 # Divide as falas entre as duas T4 (uma cópia da voz em cada placa).
 %env DUB_QWEN_PARALLEL=2
