@@ -1823,13 +1823,18 @@ function drawDownloads(){
         list.forEach(function(v){size+=v.size_mb||0;recent=Math.max(recent,v.modified||0);if(pb[v.project_id]&&pb[v.project_id].completed)done++});
         return {size:size,recent:recent,progress:done/Math.max(list.length,1)};
     }
+    // Calcula uma vez só: fazer isso dentro do comparador repetia a soma de
+    // todas as aulas (e a ordem manual inteira) a cada comparação.
+    var stats={},rank=null;
+    if(librarySort==='manual'){
+        rank={};libraryOrder().forEach(function(r,i){rank[r]=i});
+    }else if(librarySort&&librarySort!=='name'){
+        roots.forEach(function(r){stats[r]=rootStats(groups[r])});
+    }
     roots.sort(function(a,b){
         if(!librarySort||librarySort==='name')return natCmp(a,b);
-        if(librarySort==='manual'){
-            var order=libraryOrder();
-            return order.indexOf(a)-order.indexOf(b);
-        }
-        var A=rootStats(groups[a]),B=rootStats(groups[b]);
+        if(rank)return (rank[a]===undefined?1e9:rank[a])-(rank[b]===undefined?1e9:rank[b]);
+        var A=stats[a],B=stats[b];
         if(librarySort==='size')return B.size-A.size;
         if(librarySort==='progress')return B.progress-A.progress;
         return B.recent-A.recent;
@@ -2635,7 +2640,8 @@ function pollGpu(){
         document.getElementById('gpuDot').style.background='';
     }).catch(function(){document.getElementById('gpuText').textContent='offline'});
 }
-setInterval(pollGpu,3000);pollGpu();
+// nvidia-smi a cada 10 s (e nada com a janela minimizada) já é de sobra.
+setInterval(function(){if(!document.hidden)pollGpu()},10000);pollGpu();
 
 
 // ── AURORA: tela de abertura, entrada, gaveta da fila ──
@@ -2673,7 +2679,8 @@ showView(loadPrefs().view||'dub');
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(moveSegInd);
 // ── QUEUE POLL ──
 setInterval(renderQueue,3000);
-setInterval(renderDownloads,5000);
+// A Biblioteca varre centenas de projetos no disco: só atualiza quando está à vista.
+setInterval(function(){if(!document.hidden&&!document.getElementById('view-library').classList.contains('hidden'))renderDownloads()},10000);
 renderQueue();renderDownloads();
 </script>
 <script src="/static/courses.js"></script>

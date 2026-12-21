@@ -151,12 +151,31 @@ def _safe_rel_path(raw: str | None) -> str:
     return "/".join(parts)
 
 
+_meta_cache: dict[str, tuple] = {}
+
+
 def _project_meta(project_id: str) -> dict:
+    """meta.json com cache por data de modificação: /api/downloads é chamado
+    a cada poucos segundos e centenas de leituras no HD pesavam."""
+    path = CONFIG.PROJECTS_DIR / project_id / "meta.json"
     try:
-        with open(CONFIG.PROJECTS_DIR / project_id / "meta.json", "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
+        stamp = path.stat().st_mtime
+    except OSError:
         return {}
+    cached = _meta_cache.get(project_id)
+    if cached and cached[0] == stamp:
+        return dict(cached[1])
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            meta = json.load(f)
+    except (OSError, ValueError):
+        meta = {}
+    if not isinstance(meta, dict):
+        meta = {}
+    if len(_meta_cache) > 5000:
+        _meta_cache.clear()
+    _meta_cache[project_id] = (stamp, meta)
+    return dict(meta)
 
 
 def _save_rel_path(project_id: str, raw: str | None) -> None:
@@ -985,13 +1004,23 @@ def upload_chunk():
     """Receive one 48 MB chunk of a large file upload and reassemble when complete."""
     import shutil
     project_id = request.form.get("project_id", "")
-    chunk_index = int(request.form.get("chunk_index", 0))
-    total_chunks = int(request.form.get("total_chunks", 1))
-    filename = request.form.get("filename", "video.mp4")
+    try:
+        chunk_index = int(request.form.get("chunk_index", 0))
+        total_chunks = int(request.form.get("total_chunks", 1))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Partes inválidas"}), 400
+    # Nome e projeto vêm do cliente: sem barras, sem "..", sem sair da pasta.
+    filename = Path(str(request.form.get("filename", "video.mp4")).replace("\\", "/")).name
     chunk = request.files.get("chunk")
 
     if not chunk:
         return jsonify({"error": "No chunk data"}), 400
+    if not filename or ".." in filename or len(filename) > 200:
+        return jsonify({"error": "Nome de arquivo inválido"}), 400
+    if not 0 <= chunk_index < total_chunks <= 10000:
+        return jsonify({"error": "Partes inválidas"}), 400
+    if project_id and not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", project_id):
+        return jsonify({"error": "Projeto inválido"}), 400
 
     ext = Path(filename).suffix.lower()
     if ext not in (".mp4", ".mov", ".avi", ".mkv", ".webm"):
@@ -1437,18 +1466,19 @@ def storage_status():
     with job_queue._lock:
         # Include every queued project: a prefetch may already be working on it.
         busy = {j["project_id"] for j in ([job_queue._active] if job_queue._active else []) + job_queue._queue}
-        if request.method == "POST":
-            data = request.get_json(silent=True) or {}
-            if data.get("confirm") is not True:
-                return jsonify({"error": "Confirme a limpeza"}), 400
-            if data.get("archive") is True:
-                # Cancelados/erros antigos, nunca com o único vídeo original.
-                return jsonify(archive(CONFIG.PROJECTS_DIR, busy))
-            if data.get("inputs") is True:
-                # Só cópias cujo original ainda existe no disco (storage_tools).
-                return jsonify(clean_inputs(CONFIG.PROJECTS_DIR, busy))
-            return jsonify(clean(CONFIG.PROJECTS_DIR, busy))
-        return jsonify(summary(CONFIG.PROJECTS_DIR, busy))
+    # Apagar fora do lock: um curso inteiro pode levar minutos e travaria a fila.
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        if data.get("confirm") is not True:
+            return jsonify({"error": "Confirme a limpeza"}), 400
+        if data.get("archive") is True:
+            # Cancelados/erros antigos, nunca com o único vídeo original.
+            return jsonify(archive(CONFIG.PROJECTS_DIR, busy))
+        if data.get("inputs") is True:
+            # Só cópias cujo original ainda existe no disco (storage_tools).
+            return jsonify(clean_inputs(CONFIG.PROJECTS_DIR, busy))
+        return jsonify(clean(CONFIG.PROJECTS_DIR, busy))
+    return jsonify(summary(CONFIG.PROJECTS_DIR, busy))
 
 
 @app.route("/api/queue/pause", methods=["POST"])
@@ -1692,11 +1722,13 @@ def get_result(project_id):
 @app.route("/api/file/<project_id>/<path:filepath>")
 def serve_file(project_id, filepath):
     """Serve a file from a project directory (output/ or work/)."""
-    if ".." in filepath or filepath.startswith("/"):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", project_id):
+        return jsonify({"error": "Invalid project"}), 400
+    project_dir = (CONFIG.PROJECTS_DIR / project_id).resolve()
+    full_path = (project_dir / filepath).resolve()
+    # Cobre "..", caminho absoluto (C:\...) e barras invertidas.
+    if not full_path.is_relative_to(project_dir):
         return jsonify({"error": "Invalid path"}), 400
-
-    project_dir = CONFIG.PROJECTS_DIR / project_id
-    full_path = project_dir / filepath
     if not full_path.exists() or not full_path.is_file():
         return jsonify({"error": "File not found"}), 404
 
