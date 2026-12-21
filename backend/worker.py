@@ -501,7 +501,10 @@ def run_persistent(job_queue, event_queue, prefetch_queue=None, warmup_hold=None
     logger.info(f"[PERSISTENT WORKER] Started, PID {os.getpid()}")
     _exit_with_server()
     try:
-        warmup_models(warmup_hold)
+        # Com várias instâncias (uma por placa), só a principal aquece: o
+        # warmup.json é um só e as instâncias brigariam por ele.
+        if os.environ.get("DUB_LANE", "0") == "0":
+            warmup_models(warmup_hold)
     except Exception:
         logger.exception("[WARMUP] Failed; models will load on demand")
     jobs_done = 0

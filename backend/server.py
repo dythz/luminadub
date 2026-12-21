@@ -442,7 +442,11 @@ class JobQueue(RestSupport, CancellationSupport, PauseSupport):
         self._worker_stop_failed = False
         self._init_pause()
         self._init_rest()
-        self._store = QueueStore(self._cancel_root)
+        # Várias instâncias (uma por placa) podem compartilhar os projetos:
+        # cada uma tem o próprio diário de fila. DUB_LANE=0 é a principal.
+        import os as _os
+        self._lane = int(_os.environ.get("DUB_LANE", "0") or 0)
+        self._store = QueueStore(self._cancel_root, f".queue-{self._lane}.json" if self._lane else ".queue.json")
         self._mp_ctx = mp.get_context("spawn")
         self._job_input_queue = self._mp_ctx.Queue()
         self._event_queue = self._mp_ctx.Queue()
@@ -1902,11 +1906,14 @@ if _IS_MAIN_PROCESS:
             shutil.copy2(journal, journal.with_name(".queue-recovery-" + str(int(time.time())) + ".json"))
         job_queue.set_paused(True)
         logger.exception("Fila salva inválida; cópia preservada e recuperação pausada")
-    # Em segundo plano: a varredura de centenas de projetos não pode atrasar a
-    # primeira resposta do site.
-    Thread(target=_resume_unfinished_projects, daemon=True).start()
-    # Em segundo plano: se o disco estiver quase cheio, libera temporários.
-    Thread(target=_auto_clean_storage, daemon=True).start()
+    # Com várias instâncias na mesma pasta, só a principal cuida disso: senão
+    # as duas retomariam os mesmos projetos e as duas mexeriam nos arquivos.
+    if int(os.environ.get("DUB_LANE", "0") or 0) == 0:
+        # Em segundo plano: a varredura de centenas de projetos não pode atrasar
+        # a primeira resposta do site.
+        Thread(target=_resume_unfinished_projects, daemon=True).start()
+        # Em segundo plano: se o disco estiver quase cheio, libera temporários.
+        Thread(target=_auto_clean_storage, daemon=True).start()
 
 
 if __name__ == "__main__":

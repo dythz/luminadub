@@ -6,9 +6,9 @@ from pathlib import Path
 
 
 class QueueStore:
-    def __init__(self, root):
+    def __init__(self, root, filename=".queue.json"):
         self.root = Path(root).resolve()
-        self.path = self.root / ".queue.json"
+        self.path = self.root / filename
 
     def save(self, jobs):
         self.root.mkdir(parents=True, exist_ok=True)
