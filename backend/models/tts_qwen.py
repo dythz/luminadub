@@ -258,7 +258,10 @@ def get_model(config: Config, use_fast: bool, slot: int = 0, warm: bool = True):
             from gpu_manager import GPUManager
             GPUManager._capturing = True
             try:
-                model.warmup()
+                # A captura aloca streams e memória na placa ATUAL: sem entrar na
+                # placa do slot, capturar a cópia da GPU 1 falhava.
+                with torch.cuda.device(_slot_device(config, slot)):
+                    model.warmup()
             finally:
                 GPUManager._capturing = False
             model._luminadub_warm = True
