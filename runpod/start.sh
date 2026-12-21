@@ -13,8 +13,14 @@ base_python="${LUMINADUB_PYTHON:-python3}"
 "$base_python" -c 'import sys; assert (3,10) <= sys.version_info[:2] <= (3,12), "Use Python 3.10, 3.11 ou 3.12 (ou aponte LUMINADUB_PYTHON)"'
 
 server_dir="$("$base_python" "$script_dir/prepare.py" "$work_root")"
+# Em máquinas que já têm PyTorch CUDA (Kaggle), LUMINADUB_REUSE_SYSTEM=1 evita
+# baixar vários GB de novo: o venv enxerga os pacotes do sistema.
+venv_args=()
+if [[ "${LUMINADUB_REUSE_SYSTEM:-0}" == "1" ]]; then
+  venv_args+=(--system-site-packages)
+fi
 if [[ ! -x "$work_root/runtime/bin/python" ]]; then
-  "$base_python" -m venv "$work_root/runtime"
+  "$base_python" -m venv "${venv_args[@]}" "$work_root/runtime"
 fi
 python_bin="$work_root/runtime/bin/python"
 export APP_BASE_DIR="$work_root"
@@ -40,7 +46,14 @@ models_pid=$!
 requirements_hash="$(sha256sum "$server_dir/requirements.txt" | cut -d' ' -f1)"
 if [[ ! -f "$work_root/runtime/.requirements-hash" ]] || [[ "$(cat "$work_root/runtime/.requirements-hash")" != "$requirements_hash" ]]; then
   "$python_bin" -m pip install --upgrade pip
-  "$python_bin" -m pip install torch==2.7.1 torchaudio==2.7.1 --index-url https://download.pytorch.org/whl/cu128
+  req_file="$server_dir/requirements.txt"
+  if [[ "${LUMINADUB_REUSE_SYSTEM:-0}" == "1" ]]; then
+    # O torch já vem na imagem: instala o resto sem tocar nele.
+    req_file="$work_root/runtime/.requirements-notorch.txt"
+    grep -vE '^torch(audio)?==' "$server_dir/requirements.txt" > "$req_file"
+  else
+    "$python_bin" -m pip install torch==2.7.1 torchaudio==2.7.1 --index-url https://download.pytorch.org/whl/cu128
+  fi
   # deepfilterlib não tem pacote pronto para Python 3.12 e compila com Rust.
   if ! command -v cargo >/dev/null && [[ -f "$HOME/.cargo/env" ]]; then . "$HOME/.cargo/env"; fi
   if ! command -v cargo >/dev/null; then
@@ -49,7 +62,7 @@ if [[ ! -f "$work_root/runtime/.requirements-hash" ]] || [[ "$(cat "$work_root/r
     curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
     . "$HOME/.cargo/env"
   fi
-  "$python_bin" -m pip install -r "$server_dir/requirements.txt"
+  "$python_bin" -m pip install -r "$req_file"
   "$python_bin" -c 'import torch; assert torch.cuda.is_available(), "CUDA indisponível neste Pod"'
   printf '%s' "$requirements_hash" > "$work_root/runtime/.requirements-hash"
 fi

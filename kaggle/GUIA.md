@@ -32,8 +32,13 @@ print(os.environ['LUMINADUB_PYTHON'])
 # Branch experimental com o paralelismo entre placas (a main ainda não tem).
 !git clone -b teste-multigpu https://github.com/dythz/luminadub.git /kaggle/working/luminadub
 %cd /kaggle/working/luminadub
+!git log --oneline -1
 !apt-get -qq update && apt-get -qq install -y libsndfile1 sox ffmpeg
-%env LUMINADUB_ROOT=/kaggle/working/luminadub-env
+# /kaggle/temp não entra no limite de 20 GB do working. Confira o espaço:
+!df -h /kaggle/temp /kaggle/working | tail -2
+%env LUMINADUB_ROOT=/kaggle/temp/luminadub-env
+# Reaproveita o PyTorch CUDA que o Kaggle já tem (economiza ~8-10 GB).
+%env LUMINADUB_REUSE_SYSTEM=1
 # Sem DUB_PROFILE: detecta a T4 (16 GB) sozinho -> perfil gpu24.
 %env DUB_QWEN_MODEL=1.7B
 # T4 é Turing: não tem bfloat16 nativo, então fp32 (mais VRAM, mas estável).
@@ -45,6 +50,16 @@ import subprocess
 log = open('/kaggle/working/luminadub.log', 'w')
 subprocess.Popen(['bash', 'runpod/start.sh'], stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
 print('iniciado; acompanhe pela célula 3')
+```
+
+> Se `/kaggle/temp` também estiver apertado no seu `df`, troque `LUMINADUB_ROOT` para
+> `/kaggle/working/luminadub-env`: só o reaproveitamento do torch já economiza o maior pedaço.
+
+Depois que a instalação das bibliotecas terminar, libere o cache do pip:
+
+```python
+!du -sh /kaggle/temp/luminadub-env/cache/pip 2>/dev/null
+!rm -rf /kaggle/temp/luminadub-env/cache/pip
 ```
 
 ### Célula 2 - túnel HTTPS
