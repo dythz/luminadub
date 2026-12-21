@@ -7,11 +7,14 @@ work_root="${LUMINADUB_ROOT:-/workspace/luminadub}"
 mkdir -p "$work_root" "$work_root/logs" "$work_root/cache" "$work_root/temp"
 command -v nvidia-smi >/dev/null || { echo 'Use um Pod com GPU NVIDIA e driver preparado pelo RunPod.' >&2; exit 1; }
 command -v ffmpeg >/dev/null || { echo 'Instale ffmpeg e libsndfile1 no template antes de continuar (veja GUIA.md).' >&2; exit 1; }
-python3 -c 'import sys; assert (3,10) <= sys.version_info[:2] <= (3,12), "Use Python 3.10, 3.11 ou 3.12"'
+# Em máquinas cujo "python3" é novo demais (Kaggle tem 3.13), dá para apontar
+# um Python 3.11/3.12 com LUMINADUB_PYTHON=/caminho/python.
+base_python="${LUMINADUB_PYTHON:-python3}"
+"$base_python" -c 'import sys; assert (3,10) <= sys.version_info[:2] <= (3,12), "Use Python 3.10, 3.11 ou 3.12 (ou aponte LUMINADUB_PYTHON)"'
 
-server_dir="$(python3 "$script_dir/prepare.py" "$work_root")"
+server_dir="$("$base_python" "$script_dir/prepare.py" "$work_root")"
 if [[ ! -x "$work_root/runtime/bin/python" ]]; then
-  python3 -m venv "$work_root/runtime"
+  "$base_python" -m venv "$work_root/runtime"
 fi
 python_bin="$work_root/runtime/bin/python"
 export APP_BASE_DIR="$work_root"

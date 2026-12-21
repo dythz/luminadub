@@ -16,6 +16,16 @@ notebook e abrir a porta 5000 por um túnel HTTPS (Cloudflare).
 2. Em **Settings**: **Accelerator = GPU T4 x2** (ou P100) e **Internet = On**.
 3. Rode as células abaixo. A primeira instalação leva de 20 a 40 min.
 
+### Célula 0 - Python 3.11 (o do Kaggle é 3.13, novo demais)
+
+```python
+!pip install -q uv
+!uv python install 3.11
+import os, subprocess
+os.environ['LUMINADUB_PYTHON'] = subprocess.check_output(['uv','python','find','3.11'], text=True).strip()
+print(os.environ['LUMINADUB_PYTHON'])
+```
+
 ### Célula 1 - código e servidor
 
 ```python
@@ -30,7 +40,11 @@ notebook e abrir a porta 5000 por um túnel HTTPS (Cloudflare).
 %env DUB_QWEN_DTYPE=fp32
 # Divide as falas entre as duas T4 (uma cópia da voz em cada placa).
 %env DUB_QWEN_PARALLEL=2
-!nohup bash runpod/start.sh > /kaggle/working/luminadub.log 2>&1 &
+# O Kaggle não aceita "&": sobe em segundo plano pelo próprio Python.
+import subprocess
+log = open('/kaggle/working/luminadub.log', 'w')
+subprocess.Popen(['bash', 'runpod/start.sh'], stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+print('iniciado; acompanhe pela célula 3')
 ```
 
 ### Célula 2 - túnel HTTPS
@@ -38,7 +52,9 @@ notebook e abrir a porta 5000 por um túnel HTTPS (Cloudflare).
 ```python
 !curl -L -o /kaggle/working/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
 !chmod +x /kaggle/working/cloudflared
-!nohup /kaggle/working/cloudflared tunnel --url http://localhost:5000 > /kaggle/working/cloudflared.log 2>&1 &
+import subprocess
+log = open('/kaggle/working/cloudflared.log', 'w')
+subprocess.Popen(['/kaggle/working/cloudflared', 'tunnel', '--url', 'http://localhost:5000'], stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
 ```
 
 ### Célula 3 - ver a URL e o token
