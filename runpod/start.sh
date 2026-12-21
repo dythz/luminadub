@@ -12,7 +12,13 @@ command -v ffmpeg >/dev/null || { echo 'Instale ffmpeg e libsndfile1 no template
 base_python="${LUMINADUB_PYTHON:-python3}"
 "$base_python" -c 'import sys; assert (3,10) <= sys.version_info[:2] <= (3,12), "Use Python 3.10, 3.11 ou 3.12 (ou aponte LUMINADUB_PYTHON)"'
 
-server_dir="$("$base_python" "$script_dir/prepare.py" "$work_root")"
+# Usa o código deste repositório. O prepare.py baixava um pacote de uma versão
+# antiga (v0.4.0-beta.1), então o servidor rodava desatualizado - com gunicorn,
+# que quebrava a fila com "can only test a child process".
+server_dir="$(cd "$script_dir/.." && pwd)/backend"
+if [[ ! -f "$server_dir/server.py" ]]; then
+  server_dir="$("$base_python" "$script_dir/prepare.py" "$work_root")"
+fi
 # Em máquinas que já têm PyTorch CUDA (Kaggle), LUMINADUB_REUSE_SYSTEM=1 evita
 # baixar vários GB de novo: o venv enxerga os pacotes do sistema.
 venv_args=()
