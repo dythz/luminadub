@@ -88,6 +88,13 @@ def _prefetch_project(project_id: str, config_overrides: dict) -> None:
         log.info(f"[OVERLAP] Adiantando o proximo video ({project_id}) enquanto a voz e gerada")
         for stage_name in _PREFETCH_STAGES:
             gate.wait()
+            # Nunca junto com a captura dos CUDA graphs da voz (derrubava o
+            # processo com "captures_underway.empty()").
+            from gpu_manager import GPUManager
+            waited = 0.0
+            while GPUManager._capturing and waited < 120:
+                time.sleep(0.05)
+                waited += 0.05
             if (project_dir / "cancelled.json").exists():
                 return
             if stage_name in state.completed_stages:

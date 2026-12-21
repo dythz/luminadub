@@ -252,7 +252,14 @@ def get_model(config: Config, use_fast: bool, slot: int = 0, warm: bool = True):
             logger.info(f"[QWEN] Slot {slot} weights loaded in {time.time() - t0:.1f}s")
     if warm and use_fast and not getattr(model, "_luminadub_warm", False):
         t0 = time.time()
-        model.warmup()
+        from gpu_manager import GPUManager
+        # Outras threads (adiantamento do próximo vídeo) não podem esvaziar o
+        # cache do CUDA no meio da captura dos graphs.
+        GPUManager._capturing = True
+        try:
+            model.warmup()
+        finally:
+            GPUManager._capturing = False
         model._luminadub_warm = True
         logger.info(f"[QWEN] Slot {slot} warmed up in {time.time() - t0:.1f}s")
     return model

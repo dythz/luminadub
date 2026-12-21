@@ -44,7 +44,8 @@ def keep_only(kinds: set[str]) -> list[str]:
         gc.collect()
         try:
             import torch
-            if torch.cuda.is_available():
+            from gpu_manager import GPUManager
+            if torch.cuda.is_available() and not GPUManager._capturing:
                 torch.cuda.empty_cache()
         except Exception:
             pass

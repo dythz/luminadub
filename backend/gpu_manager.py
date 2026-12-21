@@ -8,6 +8,9 @@ import torch
 class GPUManager:
     _current_stage: str | None = None
     _current_model: object | None = None
+    # Enquanto um CUDA graph está sendo capturado, empty_cache() derruba o
+    # processo ("captures_underway.empty()"). As outras threads respeitam isso.
+    _capturing = False
 
     @classmethod
     def acquire(cls, stage_name: str) -> None:
@@ -22,7 +25,8 @@ class GPUManager:
         cls._current_model = None
         gc.collect()
         if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+            if not cls._capturing:
+                torch.cuda.empty_cache()
             torch.cuda.synchronize()
         cls._current_stage = None
 
